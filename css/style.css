@@ -49,10 +49,42 @@ canvas {
   padding: 8px 10px;
   cursor: pointer;
 }
-#add:active {
+#add:disabled {
+  background: #d9b98a;
+  color: #8a6a4a;
+  cursor: default;
+}
+#add #cost {
+  display: inline-block;
+  margin-top: 6px;
+  font-size: 8px;
+}
+#add:active:not(:disabled) {
   transform: translate(2px, 2px);
   box-shadow: 1px 1px 0 #5a3418;
 }
+
+#hud .dates { font-size: 12px; color: #ffd27a; }
+
+#toast {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  max-width: min(420px, calc(100% - 48px));
+  background: #fff3d6;
+  color: #5a3418;
+  border: 3px solid #5a3418;
+  box-shadow: 4px 4px 0 #5a3418;
+  padding: 16px 18px;
+  font-size: 10px;
+  line-height: 2;
+  text-align: center;
+  cursor: pointer;
+}
+#toast[hidden] { display: none; }
+#toast b { color: #a8572a; font-weight: normal; }
+#toast small { font-size: 8px; color: #a86f37; }
 
 #hint {
   position: absolute;

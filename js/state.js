@@ -21,6 +21,12 @@ export const state = {
   prints: [],
   hearts: [],
   weeds: [],
+  drops: [],      // fallende Datteln {x, y0, y1, t}
+  popups: [],     // schwebende Texte wie "+3" {x, y, text, t}
+
+  // Spielstand
+  dates: 0,       // Datteln im Vorrat
+  totalDates: 0,  // je geerntete Datteln insgesamt
 
   // Interaktion
   selected: null,

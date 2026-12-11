@@ -1,7 +1,7 @@
 /** Kamel-Verhalten: Spawnen, Umherlaufen, Trinken, Dösen. */
 import { state } from './state.js';
 import { rnd } from './pixel.js';
-import { PAL_WEIGHTS, FRAME } from './sprites.js';
+import { PAL_WEIGHTS, FRAME, CAMEL_SPRITES } from './sprites.js';
 import { blocked, pathClear, lpath } from './world.js';
 
 /** Obergrenze für Kamele: mindestens 30, auf großen Wüsten entsprechend mehr. */
@@ -62,7 +62,7 @@ function decide(c) {
 
 /* ---------- Spawnen ---------- */
 
-function newCamel(x, y) {
+function newCamel(x, y, saved = null) {
   const c = {
     x, y,
     dir: Math.random() * 4 | 0,
@@ -70,21 +70,26 @@ function newCamel(x, y) {
     path: [], after: null,
     anim: 0, lastF: -1, tail: 0,
     thirst: rnd(0, 0.9), thirstRate: 1 / rnd(45, 100),
-    name: NAMES[(nameIdx++) % NAMES.length],
-    pal: PAL_WEIGHTS[Math.random() * PAL_WEIGHTS.length | 0],
+    name: saved?.name ?? NAMES[(nameIdx++) % NAMES.length],
+    pal: saved?.pal in CAMEL_SPRITES ? saved.pal : PAL_WEIGHTS[Math.random() * PAL_WEIGHTS.length | 0],
+    petT: 0,
     speed: rnd(7, 10),
   };
   state.camels.push(c);
   return c;
 }
 
-export function spawnInitial() {
+/**
+ * Verteilt die Kamele beim Start über die Wüste: die gespeicherten
+ * oder, bei einem neuen Stall, `n` frische.
+ */
+export function spawnInitial(saved, n) {
   const { W, H, camels } = state;
-  const n = Math.max(4, Math.min(24, Math.round(W * H / 9000)));
-  for (let i = 0; i < n; i++) for (let t = 0; t < 60; t++) {
+  const list = saved?.length ? saved : Array.from({ length: n }, () => null);
+  for (const s of list) for (let t = 0; t < 60; t++) {
     const x = rnd(14, W - 14), y = rnd(22, H - 8);
-    if (blocked(x, y) || camels.some(c => Math.hypot(c.x - x, c.y - y) < 20)) continue;
-    const c = newCamel(Math.round(x), Math.round(y));
+    if (t < 59 && (blocked(x, y) || camels.some(c => Math.hypot(c.x - x, c.y - y) < 20))) continue;
+    const c = newCamel(Math.round(x), Math.round(y), s);
     if (Math.random() < 0.3) { c.state = 'sit'; c.t = rnd(3, 15); }
     break;
   }
@@ -123,12 +128,18 @@ export function relocateCamels() {
   }
 }
 
-/** Reaktion aufs Antippen: Herz und manchmal stehenbleiben. */
-export function pet(c) {
+/**
+ * Reaktion aufs Antippen: Herz und manchmal stehenbleiben.
+ * Gibt true zurück, wenn das Kamel gerade Lust auf Streicheln hatte (dann gibt es Datteln).
+ */
+export function pet(c, cooldown) {
   state.hearts.push({ x: c.x, y: c.y - 6, t: 0 });
+  const happy = c.petT <= 0;
+  if (happy) c.petT = cooldown;
   if (c.state === 'walk' && Math.random() < 0.4) {
     c.state = 'idle'; c.t = rnd(2, 4); c.path = []; c.after = null;
   }
+  return happy;
 }
 
 /* ---------- Update ---------- */
@@ -150,6 +161,7 @@ function leavePrint(c, f) {
 
 export function updateCamel(c, dt) {
   c.thirst += dt * c.thirstRate;
+  c.petT -= dt;
   c.t -= dt;
   if (Math.random() < dt * (c.state === 'walk' ? 0.8 : 0.5)) c.tail ^= 1;
 

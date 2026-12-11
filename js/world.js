@@ -72,14 +72,14 @@ export function buildWorld() {
   for (let i = 0; i < np; i++) {
     const a = pa + i * (6.28 / np) + rnd(-0.4, 0.4);
     const x = Math.round(pond.cx + Math.cos(a) * (pond.rx + 4)), y = Math.round(pond.cy + Math.sin(a) * (pond.ry + 3));
-    decor.push({ x, y, r: 1, base: y, img: makePalm(), dx: x - PALM_FOOT.x, dy: y - PALM_FOOT.y });
+    decor.push({ x, y, r: 1, base: y, palm: true, img: makePalm(), dx: x - PALM_FOOT.x, dy: y - PALM_FOOT.y });
     pxEllipse(b, x + 3, y + 1, 10, 3, DECOR_SHADOW);
   }
 
   const free = (x, y, r) => {
     const ex = (x - pond.cx) / (pond.rx + r + 8), ey = (y - pond.cy) / (pond.ry + r + 8);
     if (ex * ex + ey * ey < 1) return false;
-    if (x < 70 && y < 40) return false; // HUD freihalten
+    if (x < 100 && y < 55) return false; // HUD freihalten
     return decor.every(o => Math.hypot(o.x - x, o.y - y) >= o.r + r + 12);
   };
 
