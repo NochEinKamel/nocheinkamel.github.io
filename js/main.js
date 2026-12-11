@@ -31,7 +31,7 @@ const hideHint = () => hintEl.classList.add('hidden');
 
 function updateCount() {
   const n = state.camels.length;
-  countEl.textContent = `${n} ${n === 1 ? 'Kamel' : 'Kamele'}`;
+  countEl.textContent = `Stall: ${n}/${maxCamels()} Kamele`;
 }
 
 /** Datteln, Ertrag und Kaufknopf; läuft jeden Frame, schreibt aber nur bei Änderungen ins DOM. */
