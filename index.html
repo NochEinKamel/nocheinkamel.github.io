@@ -14,12 +14,14 @@
 <link rel="modulepreload" href="js/world.js">
 <link rel="modulepreload" href="js/camels.js">
 <link rel="modulepreload" href="js/render.js">
+<link rel="modulepreload" href="js/economy.js">
 <script type="module" src="js/main.js"></script>
 </head>
 <body>
 <canvas id="c"></canvas>
-<div id="hud" class="px"><b>KAMELSTALL</b><br><span id="count"></span></div>
-<button id="add" class="px">+ KAMEL</button>
+<div id="hud" class="px"><b>KAMELSTALL</b><br><span id="dates" class="dates"></span><br><span id="rate"></span><br><span id="count"></span></div>
+<button id="add" class="px">+ KAMEL<br><span id="cost"></span></button>
+<div id="toast" class="px" hidden></div>
 <div id="hint" class="px">Tipp ein Kamel an</div>
 </body>
 </html>

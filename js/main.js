@@ -3,16 +3,25 @@ import { state } from './state.js';
 import { rnd } from './pixel.js';
 import { camelBox } from './sprites.js';
 import { buildWorld } from './world.js';
-import { spawnInitial, spawnFromEdge, relocateCamels, updateCamel, pet } from './camels.js';
+import { spawnInitial, spawnFromEdge, relocateCamels, updateCamel, pet, maxCamels } from './camels.js';
 import { Renderer } from './render.js';
+import {
+  START_CAMELS, PET_COOLDOWN, rate, camelCost, petBonus, earn, trySpend, updateHarvest,
+  popup, fmt, fmtDuration, save, load, applyOffline,
+} from './economy.js';
 
 const canvas = document.getElementById('c');
 const countEl = document.getElementById('count');
+const datesEl = document.getElementById('dates');
+const rateEl = document.getElementById('rate');
 const hintEl = document.getElementById('hint');
 const addBtn = document.getElementById('add');
+const costEl = document.getElementById('cost');
+const toastEl = document.getElementById('toast');
 
 const renderer = new Renderer(canvas);
 let weedT = 8;
+let saveT = 10;
 
 const hideHint = () => hintEl.classList.add('hidden');
 
@@ -20,6 +29,26 @@ function updateCount() {
   const n = state.camels.length;
   countEl.textContent = `${n} ${n === 1 ? 'Kamel' : 'Kamele'}`;
 }
+
+/** Datteln, Ertrag und Kaufknopf; läuft jeden Frame, schreibt aber nur bei Änderungen ins DOM. */
+let hudCache = '';
+function updateHud() {
+  const full = state.camels.length >= maxCamels();
+  const cost = camelCost();
+  const key = `${Math.floor(state.dates)}|${state.camels.length}|${full}`;
+  if (key === hudCache) return;
+  hudCache = key;
+  datesEl.textContent = `${fmt(state.dates)} Datteln`;
+  rateEl.textContent = `+${fmt(rate(), true)} pro Sek.`;
+  costEl.textContent = full ? 'STALL VOLL' : `${fmt(cost)} DATTELN`;
+  addBtn.disabled = full || state.dates < cost;
+}
+
+function showToast(html) {
+  toastEl.innerHTML = html;
+  toastEl.hidden = false;
+}
+toastEl.addEventListener('click', () => { toastEl.hidden = true; });
 
 /* ---------- Loop ---------- */
 
@@ -35,6 +64,12 @@ function update(dt) {
   for (const c of state.camels) updateCamel(c, dt);
   tickList(state.prints, dt, 30);
   tickList(state.hearts, dt, 1.4);
+  tickList(state.drops, dt, 1.6);
+  tickList(state.popups, dt, 1.2);
+  updateHarvest(dt);
+
+  saveT -= dt;
+  if (saveT <= 0) { saveT = 10; save(); }
 
   weedT -= dt;
   if (weedT <= 0) {
@@ -59,6 +94,7 @@ function frame(now) {
   update(Math.min(0.05, (now - last) / 1000));
   last = now;
   renderer.render();
+  updateHud();
   requestAnimationFrame(frame);
 }
 
@@ -79,7 +115,11 @@ canvas.addEventListener('pointerdown', e => {
   state.selected = c;
   if (c) {
     state.selT = 5;
-    pet(c);
+    if (pet(c, PET_COOLDOWN)) {
+      const n = petBonus();
+      earn(n);
+      popup(c.x + 14, c.y - 4, `+${fmt(n)}`);
+    }
     hideHint();
   }
 });
@@ -87,7 +127,18 @@ canvas.addEventListener('pointermove', e => {
   if (e.pointerType === 'mouse') state.hovered = camelAt(e.clientX, e.clientY);
 });
 canvas.addEventListener('pointerleave', () => { state.hovered = null; });
-addBtn.addEventListener('click', () => { if (spawnFromEdge()) updateCount(); });
+addBtn.addEventListener('click', () => {
+  const cost = camelCost();
+  if (state.camels.length >= maxCamels() || state.dates < cost) return;
+  const c = spawnFromEdge();
+  if (!c) return;
+  trySpend(cost);
+  updateCount();
+  save();
+});
+
+addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') save(); });
+addEventListener('pagehide', save);
 
 /* ---------- Resize ---------- */
 
@@ -107,8 +158,13 @@ function resize(first) {
   renderer.resize(iw, ih);
   buildWorld();
   state.prints.length = 0;
-  if (first) spawnInitial();
-  else relocateCamels();
+  if (first) {
+    spawnInitial(saved?.camels, START_CAMELS);
+    if (saved) {
+      const { gain, away } = applyOffline(saved.t);
+      if (gain >= 1) showToast(`Während du weg warst (${fmtDuration(away)}),<br>haben deine Kamele <b>${fmt(gain)} Datteln</b> geerntet.<br><small>Tippen zum Schließen</small>`);
+    }
+  } else relocateCamels();
   updateCount();
 }
 
@@ -118,6 +174,8 @@ addEventListener('resize', () => {
   resizeTimer = setTimeout(() => resize(false), 200);
 });
 
+const saved = load();
 resize(true);
+save();
 setTimeout(hideHint, 9000);
 requestAnimationFrame(frame);

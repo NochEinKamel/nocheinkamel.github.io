@@ -36,6 +36,7 @@ export class Renderer {
 
     const labeled = new Set([state.selected, state.hovered].filter(Boolean));
     for (const c of labeled) this.#drawLabel(c, c === state.selected);
+    this.#drawPopups();
   }
 
   #drawWorld() {
@@ -71,6 +72,15 @@ export class Renderer {
     ];
     ents.sort((a, b) => a.base - b.base).forEach(e => e.draw());
 
+    // fallende Datteln: erst fallen, dann kurz im Sand liegen und verblassen
+    for (const d of state.drops) {
+      const fall = Math.min(1, d.t / 0.45), y = Math.round(d.y0 + (d.y1 - d.y0) * fall * fall);
+      wx.globalAlpha = d.t < 1.1 ? 1 : Math.max(0, (1.6 - d.t) * 2);
+      wx.fillStyle = '#6b3514'; wx.fillRect(d.x, y, 2, 2);
+      wx.fillStyle = '#a8572a'; wx.fillRect(d.x, y, 1, 1);
+    }
+    wx.globalAlpha = 1;
+
     for (const h of hearts) {
       wx.globalAlpha = Math.min(1, (1.4 - h.t) * 2);
       wx.drawImage(HEART, Math.round(h.x - 3), Math.round(h.y - 14 - h.t * 10));
@@ -94,6 +104,21 @@ export class Renderer {
     wx.fillStyle = 'rgba(120,70,30,0.22)';
     wx.fillRect(Math.round(w.x - 2), Math.round(w.y), 5, 1);
     wx.drawImage(WEED[Math.floor(w.x / 3) & 1], Math.round(w.x - 3), Math.round(w.y - 6 - Math.abs(Math.sin(w.b)) * 4));
+  }
+
+  /** Schwebende "+3"-Texte, scharf auf dem großen Canvas gezeichnet. */
+  #drawPopups() {
+    const ctx = this.ctx, { S } = state;
+    ctx.font = `10px ${FONT}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'bottom';
+    for (const p of state.popups) {
+      const x = Math.round(p.x * S), y = Math.round(p.y * S - p.t * 24);
+      ctx.globalAlpha = Math.min(1, (1.2 - p.t) * 3);
+      ctx.fillStyle = '#5a3418'; ctx.fillText(p.text, x + 2, y + 2);
+      ctx.fillStyle = '#ffd27a'; ctx.fillText(p.text, x, y);
+    }
+    ctx.globalAlpha = 1;
   }
 
   #drawLabel(c, full) {
