@@ -60,7 +60,9 @@ export function buyUpgrade(u) {
 }
 
 export const rate = () => {
-  const camels = RATE_PER_CAMEL * state.camels.length * (1 + 0.5 * level('well'));
+  // Fohlen ernten noch nicht mit, erst wenn sie groß sind
+  const adults = state.camels.filter(c => !(c.grow > 0)).length;
+  const camels = RATE_PER_CAMEL * adults * (1 + 0.5 * level('well'));
   const bonus = (1 + 0.25 * level('oasis')) * (1 + 0.15 * level('sail'));
   return (RATE_PER_PALM * state.palmCount + camels) * bonus;
 };
@@ -68,6 +70,9 @@ export const rate = () => {
 /** Preis für das nächste Kamel, wächst mit jedem Kamel über dem Startbestand. */
 export const camelCost = () =>
   Math.round(CAMEL_BASE_COST * CAMEL_COST_GROWTH ** Math.max(0, state.camels.length - START_CAMELS));
+
+/** Alle so viele Sekunden (zufällig dazwischen) gibt es Nachwuchs, wenn Platz im Stall ist. */
+export const BREED_EVERY = [70, 130];
 
 /** Bonus fürs Streicheln: eine Sekunde Ertrag, mindestens eine Dattel. */
 export const petBonus = () => Math.max(1, Math.round(rate()));
@@ -136,7 +141,7 @@ export function save() {
       totalDates: state.totalDates,
       seed: state.seed,
       upgrades: state.upgrades,
-      camels: state.camels.map(c => ({ name: c.name, pal: c.pal })),
+      camels: state.camels.map(c => ({ name: c.name, pal: c.pal, grow: Math.ceil(c.grow) || undefined })),
     }));
   } catch { /* privater Modus oder Speicher voll: dann eben ohne */ }
 }
