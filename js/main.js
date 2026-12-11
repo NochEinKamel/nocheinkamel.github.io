@@ -3,11 +3,12 @@ import { state } from './state.js';
 import { rnd } from './pixel.js';
 import { camelBox } from './sprites.js';
 import { buildWorld } from './world.js';
-import { spawnInitial, spawnFromEdge, relocateCamels, updateCamel, pet, maxCamels } from './camels.js';
+import { spawnInitial, spawnFromEdge, relocateCamels, settleCamels, updateCamel, pet, maxCamels } from './camels.js';
 import { Renderer } from './render.js';
 import {
   START_CAMELS, PET_COOLDOWN, rate, camelCost, petBonus, earn, trySpend, updateHarvest,
   popup, fmt, fmtDuration, save, load, applyOffline,
+  UPGRADES, level, upgradeCost, upgradeMax, buyUpgrade,
 } from './economy.js';
 
 const canvas = document.getElementById('c');
@@ -18,6 +19,9 @@ const hintEl = document.getElementById('hint');
 const addBtn = document.getElementById('add');
 const costEl = document.getElementById('cost');
 const toastEl = document.getElementById('toast');
+const buildBtn = document.getElementById('build');
+const shopEl = document.getElementById('shop');
+const shopList = document.getElementById('shop-list');
 
 const renderer = new Renderer(canvas);
 let weedT = 8;
@@ -42,7 +46,48 @@ function updateHud() {
   rateEl.textContent = `+${fmt(rate(), true)} pro Sek.`;
   costEl.textContent = full ? 'STALL VOLL' : `${fmt(cost)} DATTELN`;
   addBtn.disabled = full || state.dates < cost;
+  updateShop();
 }
+
+/* ---------- Bau-Menü ---------- */
+
+shopList.innerHTML = UPGRADES.map(u => `
+  <div class="row">
+    <div class="info"><b>${u.name}</b> <span class="lvl" id="lvl-${u.id}"></span><p>${u.desc}</p></div>
+    <button class="px buy" id="buy-${u.id}" data-id="${u.id}"></button>
+  </div>`).join('');
+
+function updateShop() {
+  if (shopEl.hidden) return;
+  for (const u of UPGRADES) {
+    const lv = level(u.id), max = upgradeMax(u), done = lv >= max, cost = upgradeCost(u);
+    document.getElementById(`lvl-${u.id}`).textContent = `${lv}/${max}`;
+    const btn = document.getElementById(`buy-${u.id}`);
+    btn.textContent = done ? 'FERTIG' : `${fmt(cost)} D`;
+    btn.disabled = done || state.dates < cost;
+  }
+}
+
+function toggleShop(open = shopEl.hidden) {
+  shopEl.hidden = !open;
+  if (open) hideHint();
+  buildBtn.setAttribute('aria-expanded', open);
+  hudCache = '';
+}
+buildBtn.addEventListener('click', () => toggleShop());
+document.getElementById('shop-x').addEventListener('click', () => toggleShop(false));
+addEventListener('keydown', e => { if (e.key === 'Escape') toggleShop(false); });
+
+shopList.addEventListener('click', e => {
+  const u = UPGRADES.find(x => x.id === e.target.closest('.buy')?.dataset.id);
+  if (!u || !buyUpgrade(u)) return;
+  buildWorld();
+  settleCamels();
+  state.prints.length = 0;
+  hudCache = '';
+  updateCount();
+  save();
+});
 
 function showToast(html) {
   toastEl.innerHTML = html;

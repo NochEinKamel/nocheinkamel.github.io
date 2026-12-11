@@ -37,10 +37,16 @@ canvas {
   letter-spacing: 1px;
 }
 
-#add {
+#buttons {
   position: absolute;
   right: 12px;
   top: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+}
+#buttons button, #shop .buy {
   font-size: 10px;
   background: #ffd27a;
   color: #5a3418;
@@ -49,7 +55,7 @@ canvas {
   padding: 8px 10px;
   cursor: pointer;
 }
-#add:disabled {
+#buttons button:disabled, #shop .buy:disabled {
   background: #d9b98a;
   color: #8a6a4a;
   cursor: default;
@@ -59,9 +65,69 @@ canvas {
   margin-top: 6px;
   font-size: 8px;
 }
-#add:active:not(:disabled) {
+#buttons button:active:not(:disabled), #shop .buy:active:not(:disabled) {
   transform: translate(2px, 2px);
   box-shadow: 1px 1px 0 #5a3418;
+}
+#buttons button:focus-visible, #shop button:focus-visible { outline: 3px solid #fff3d6; outline-offset: 2px; }
+#build[aria-expanded="true"] { background: #fff3d6; }
+
+#shop {
+  position: absolute;
+  right: 12px;
+  top: 128px;
+  width: min(360px, calc(100% - 24px));
+  max-height: calc(100% - 144px);
+  overflow-y: auto;
+  background: #fff3d6;
+  color: #5a3418;
+  border: 3px solid #5a3418;
+  box-shadow: 4px 4px 0 #5a3418;
+}
+#shop[hidden] { display: none; }
+#shop .head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px 12px;
+  font-size: 12px;
+  background: #ffd27a;
+  border-bottom: 3px solid #5a3418;
+  position: sticky;
+  top: 0;
+}
+#shop-x {
+  font-size: 10px;
+  background: none;
+  border: 0;
+  color: #5a3418;
+  min-width: 32px;
+  min-height: 32px;
+  cursor: pointer;
+}
+#shop .row {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 10px 12px;
+  border-bottom: 2px dashed #d9b98a;
+}
+#shop .row:last-child { border-bottom: 0; }
+#shop .info { flex: 1; font-size: 10px; line-height: 1.6; }
+#shop .info b { font-weight: normal; color: #5a3418; }
+#shop .lvl { color: #a86f37; font-size: 8px; }
+#shop .info p { margin: 4px 0 0; font-size: 8px; line-height: 1.8; color: #a86f37; }
+#shop .buy { flex: none; min-width: 84px; min-height: 40px; font-size: 9px; }
+
+@media (max-width: 600px) {
+  #shop {
+    top: auto;
+    bottom: 12px;
+    left: 12px;
+    right: 12px;
+    width: auto;
+    max-height: 60%;
+  }
 }
 
 #hud .dates { font-size: 12px; color: #ffd27a; }

@@ -5,6 +5,24 @@ export const BAYER = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 
 /** rnd(a) -> [0,a), rnd(a,b) -> [a,b) */
 export const rnd = (a, b) => b === undefined ? Math.random() * a : a + Math.random() * (b - a);
 
+/**
+ * Führt `fn` mit einem festen Zufallsstrom aus (mulberry32), damit die Wüste eines
+ * Spielstands bei jedem Neuaufbau gleich aussieht. Math.random wird dafür kurz
+ * ersetzt: so bleiben alle bestehenden Generatoren unverändert.
+ */
+export function seeded(seed, fn) {
+  let a = seed >>> 0;
+  const orig = Math.random;
+  Math.random = () => {
+    a = (a + 0x6D2B79F5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  try { return fn(); } finally { Math.random = orig; }
+}
+
 export const hex = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
 
 export const blank = (w, h) => Array.from({ length: h }, () => Array(w).fill('.'));

@@ -3,9 +3,10 @@ import { state } from './state.js';
 import { rnd } from './pixel.js';
 import { PAL_WEIGHTS, FRAME, CAMEL_SPRITES } from './sprites.js';
 import { blocked, pathClear, lpath } from './world.js';
+import { areaCamelCap, STALL_BASE, STALL_STEP } from './economy.js';
 
-/** Obergrenze für Kamele: mindestens 30, auf großen Wüsten entsprechend mehr. */
-export const maxCamels = () => Math.max(30, Math.round(state.W * state.H / 6000));
+/** Obergrenze für Kamele: so viele, wie der Stall fasst, höchstens so viele, wie in die Wüste passen. */
+export const maxCamels = () => Math.min(areaCamelCap(), STALL_BASE + STALL_STEP * (state.upgrades.stall ?? 0));
 
 const NAMES = ['Kurt', 'Hildegard', 'Brösel', 'Frieda', 'Höcker-Horst', 'Sandra', 'Karl', 'Lotti', 'Mustafa',
   'Wüsten-Willi', 'Dünen-Dieter', 'Gisela', 'Bruno', 'Oase-Olga', 'Fatima', 'Paul', 'Zimtstern', 'Helmut',
@@ -129,6 +130,24 @@ export function relocateCamels() {
 }
 
 /**
+ * Nach einem Kauf, der die Wüste verändert: nur Kamele umsetzen, die jetzt in einem
+ * Bau stehen, und Wege abbrechen, die durch einen Bau führen. Alle anderen laufen weiter.
+ */
+export function settleCamels() {
+  const { W, H } = state;
+  for (const c of state.camels) {
+    if (blocked(c.x, c.y)) {
+      for (let t = 0; t < 60 && blocked(c.x, c.y); t++) { c.x = rnd(14, W - 14); c.y = rnd(22, H - 8); }
+      c.path = [];
+    }
+    if (c.path.length && !pathClear([[c.x, c.y], ...c.path.map(p => [p.x, p.y])])) {
+      c.path = []; c.after = null; c.state = 'idle'; c.t = rnd(0.5, 2);
+    }
+    if (c.state === 'walk' && !c.path.length) { c.state = 'idle'; c.t = rnd(0.5, 2); }
+  }
+}
+
+/**
  * Reaktion aufs Antippen: Herz und manchmal stehenbleiben.
  * Gibt true zurück, wenn das Kamel gerade Lust auf Streicheln hatte (dann gibt es Datteln).
  */
@@ -160,7 +179,7 @@ function leavePrint(c, f) {
 }
 
 export function updateCamel(c, dt) {
-  c.thirst += dt * c.thirstRate;
+  c.thirst += dt * c.thirstRate * (state.upgrades.well ? 0.6 : 1);
   c.petT -= dt;
   c.t -= dt;
   if (Math.random() < dt * (c.state === 'walk' ? 0.8 : 0.5)) c.tail ^= 1;
