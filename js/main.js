@@ -3,12 +3,14 @@ import { state } from './state.js';
 import { rnd } from './pixel.js';
 import { camelBox } from './sprites.js';
 import { buildWorld } from './world.js';
-import { spawnInitial, spawnFromEdge, relocateCamels, settleCamels, updateCamel, pet, maxCamels } from './camels.js';
+import {
+  spawnInitial, spawnFromEdge, relocateCamels, settleCamels, updateCamel, pet, maxCamels, tryBreed,
+} from './camels.js';
 import { Renderer } from './render.js';
 import {
-  START_CAMELS, PET_COOLDOWN, rate, camelCost, petBonus, earn, trySpend, updateHarvest,
+  START_CAMELS, PET_COOLDOWN, rate, camelCost, bactrianCost, bactrianUnlocked, petBonus, earn, trySpend, updateHarvest,
   popup, fmt, fmtDuration, save, load, applyOffline,
-  UPGRADES, level, upgradeCost, upgradeMax, buyUpgrade,
+  UPGRADES, level, upgradeCost, upgradeMax, buyUpgrade, BREED_EVERY,
 } from './economy.js';
 
 const canvas = document.getElementById('c');
@@ -18,6 +20,8 @@ const rateEl = document.getElementById('rate');
 const hintEl = document.getElementById('hint');
 const addBtn = document.getElementById('add');
 const costEl = document.getElementById('cost');
+const add2Btn = document.getElementById('add2');
+const cost2El = document.getElementById('cost2');
 const toastEl = document.getElementById('toast');
 const buildBtn = document.getElementById('build');
 const shopEl = document.getElementById('shop');
@@ -26,6 +30,7 @@ const shopList = document.getElementById('shop-list');
 const renderer = new Renderer(canvas);
 let weedT = 8;
 let saveT = 10;
+let breedT = rnd(...BREED_EVERY);
 
 const hideHint = () => hintEl.classList.add('hidden');
 
@@ -38,10 +43,19 @@ function updateCount() {
 let hudCache = '';
 function updateHud() {
   const full = state.camels.length >= maxCamels();
-  const cost = camelCost();
-  const key = `${Math.floor(state.dates)}|${state.camels.length}|${full}`;
+  const cost = camelCost(), cost2 = bactrianCost(), unlocked = bactrianUnlocked();
+  const key = `${Math.floor(state.dates)}|${state.camels.length}|${full}|${unlocked}`;
   if (key === hudCache) return;
   hudCache = key;
+  if (add2Btn.hidden === unlocked) {
+    // Meldung nur, wenn die Trampeltiere während des Spielens dazukommen, nicht beim Laden
+    if (unlocked && add2Btn.dataset.init) showToast('Neu in der Wüste: <b>Trampeltiere</b>!<br>Zwei Höcker, dreifache Ernte.<br><small>Tippen zum Schließen</small>');
+    add2Btn.hidden = !unlocked;
+    document.body.style.setProperty('--shop-top', `${document.getElementById('buttons').getBoundingClientRect().bottom + 12}px`);
+  }
+  add2Btn.dataset.init = 1;
+  cost2El.textContent = full ? 'STALL VOLL' : `${fmt(cost2)} DATTELN`;
+  add2Btn.disabled = full || state.dates < cost2;
   datesEl.textContent = `${fmt(state.dates)} Datteln`;
   rateEl.textContent = `+${fmt(rate(), true)} pro Sek.`;
   costEl.textContent = full ? 'STALL VOLL' : `${fmt(cost)} DATTELN`;
@@ -106,7 +120,26 @@ function tickList(list, dt, maxT) {
 
 function update(dt) {
   state.time += dt;
-  for (const c of state.camels) updateCamel(c, dt);
+  for (const c of state.camels) {
+    updateCamel(c, dt);
+    if (c.grewUp) {
+      c.grewUp = false;
+      popup(c.x, c.y - 18, `${c.name} ist groß!`);
+      hudCache = '';
+    }
+  }
+
+  breedT -= dt;
+  if (breedT <= 0) {
+    breedT = rnd(...BREED_EVERY);
+    const born = tryBreed();
+    if (born) {
+      popup(born.baby.x, born.baby.y - 14, 'Nachwuchs!');
+      updateCount();
+      hudCache = '';
+      save();
+    }
+  }
   tickList(state.prints, dt, 30);
   tickList(state.hearts, dt, 1.4);
   tickList(state.drops, dt, 1.6);
@@ -172,15 +205,16 @@ canvas.addEventListener('pointermove', e => {
   if (e.pointerType === 'mouse') state.hovered = camelAt(e.clientX, e.clientY);
 });
 canvas.addEventListener('pointerleave', () => { state.hovered = null; });
-addBtn.addEventListener('click', () => {
-  const cost = camelCost();
+function buyCamel(kind, cost) {
   if (state.camels.length >= maxCamels() || state.dates < cost) return;
-  const c = spawnFromEdge();
+  const c = spawnFromEdge(kind);
   if (!c) return;
   trySpend(cost);
   updateCount();
   save();
-});
+}
+addBtn.addEventListener('click', () => buyCamel('dromedar', camelCost()));
+add2Btn.addEventListener('click', () => buyCamel('trampeltier', bactrianCost()));
 
 addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') save(); });
 addEventListener('pagehide', save);
@@ -207,6 +241,7 @@ function resize(first) {
     spawnInitial(saved?.camels, START_CAMELS);
     if (saved) {
       const { gain, away } = applyOffline(saved.t);
+      for (const c of state.camels) if (c.grow > 0) c.grow = Math.max(1, c.grow - away); // Fohlen wachsen auch, wenn du weg bist
       if (gain >= 1) showToast(`Während du weg warst (${fmtDuration(away)}),<br>haben deine Kamele <b>${fmt(gain)} Datteln</b> geerntet.<br><small>Tippen zum Schließen</small>`);
     }
   } else relocateCamels();

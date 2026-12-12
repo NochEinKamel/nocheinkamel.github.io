@@ -3,6 +3,7 @@
  * oder neugierig wird, zeigt es kurz eine Pixel-Blase mit einem Symbol über dem Kopf.
  */
 import { gridFrom, toCanvas } from './pixel.js';
+import { BABY_SCALE } from './sprites.js';
 
 const INK = '#5a3418', PAPER = '#fff3d6';
 
@@ -62,12 +63,12 @@ export function updateBubble(c, dt) {
   if (c.bubble.t >= c.bubble.dur) c.bubble = null;
 }
 
-/** Kopfspitze eines Kamels in Welt-Pixeln (passend zu den Sprites in sprites.js). */
+/** Kopfspitze eines Kamels in Welt-Pixeln (passend zu den Sprites in sprites.js, Fohlen kleiner). */
 function headOf(c) {
-  const dy = c.state === 'sit' ? 4 : 0, side = c.dir % 2 === 0;
+  const dy = c.state === 'sit' ? 4 : 0, side = c.dir % 2 === 0, k = c.grow > 0 ? BABY_SCALE : 1;
   return {
-    x: c.x + (side ? (c.dir === 0 ? 6 : -6) : 0),
-    y: c.y - 16 + (side ? 1 : 2) + dy,
+    x: c.x + (side ? (c.dir === 0 ? 6 : -6) : 0) * k,
+    y: c.y - (16 - (side ? 1 : 2) - dy) * k,
   };
 }
 

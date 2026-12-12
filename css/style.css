@@ -60,7 +60,8 @@ canvas {
   color: #8a6a4a;
   cursor: default;
 }
-#add #cost {
+#buttons button[hidden] { display: none; }
+#add #cost, #add2 #cost2 {
   display: inline-block;
   margin-top: 6px;
   font-size: 8px;
@@ -75,9 +76,9 @@ canvas {
 #shop {
   position: absolute;
   right: 12px;
-  top: 128px;
+  top: var(--shop-top, 128px);
   width: min(360px, calc(100% - 24px));
-  max-height: calc(100% - 144px);
+  max-height: calc(100% - var(--shop-top, 128px) - 16px);
   overflow-y: auto;
   background: #fff3d6;
   color: #5a3418;

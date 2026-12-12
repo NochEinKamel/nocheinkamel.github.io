@@ -12,14 +12,22 @@ const PALS = [
 /** Gewichtete Auswahl der Fellfarben (Index in PALS). */
 export const PAL_WEIGHTS = [0, 0, 0, 0, 1, 1, 1, 2, 2, 3];
 
+/** Trampeltiere: dunkleres, zotteliges Winterfell; `m` ist die Mähne an Hals und Höckern. */
+const BACTRIAN_PALS = [
+  { o: '#2e1a0c', b: '#8f6238', h: '#a87a4a', H: '#c29662', d: '#6b4524', n: '#140a03', m: '#5a3a1e' },
+  { o: '#3a2614', b: '#b8945e', h: '#cdae78', H: '#e0c592', d: '#8f6f42', n: '#1e1208', m: '#7a5a34' },
+  { o: '#22140a', b: '#5e3f25', h: '#755234', H: '#8c6644', d: '#432c18', n: '#0a0502', m: '#2e1c0e' },
+];
+export const BACTRIAN_PAL_WEIGHTS = [0, 0, 0, 1, 1, 2];
+
 function shade(g, body, bcy, hump, hcy) {
   paint(g, (x, y) => g[y][x] === 'b' && body(x, y) && y >= bcy + 1.4, 'd');
   paint(g, (x, y) => g[y][x] === 'b' && hump(x, y) && y <= hcy - 0.6, 'h');
   paint(g, (x, y) => g[y][x] === 'h' && y <= hcy - 2, 'H');
 }
 
-// Seitenansicht, Blick nach rechts. Füße auf Zeile 16.
-function camelSide(frame, tail, pose) {
+// Seitenansicht, Blick nach rechts. Füße auf Zeile 16. `two`: Trampeltier mit zwei Höckern.
+function camelSide(frame, tail, pose, two = false) {
   const g = blank(25, 19), dy = pose === 'sit' ? 4 : 0, drink = pose === 'drink';
   if (pose !== 'sit') {
     const ph = pose === 'walk' ? [-1, 0, 1, 0][frame] : 0;
@@ -32,7 +40,9 @@ function camelSide(frame, tail, pose) {
   }
   const bcy = 9.5 + dy, hcy = 6.9 + dy;
   const body = (x, y) => inEll(x, y, 9.5, bcy, 6.6, 2.9);
-  const hump = (x, y) => y <= bcy && inEll(x, y, 9, hcy, 3.6, 3.1);
+  const hump = two
+    ? (x, y) => y <= bcy && (inEll(x, y, 6.4, hcy - 0.6, 2.5, 3.6) || inEll(x, y, 11.9, hcy - 0.6, 2.5, 3.6))
+    : (x, y) => y <= bcy && inEll(x, y, 9, hcy, 3.6, 3.1);
   const neck = (x, y) => drink
     ? segDist(x, y, 14.5, 9, 19.5, 13) < 1.25
     : segDist(x, y, 14.5, 9 + dy, 17.6, 4 + dy) < 1.25;
@@ -46,11 +56,17 @@ function camelSide(frame, tail, pose) {
   for (const [x, y] of tailPx) g[y + dy][x] = 'd';
   if (drink) { g[13][21] = 'n'; g[12][19] = 'b'; }
   else { g[3 + dy][19] = 'n'; g[1 + dy][17] = 'b'; g[4 + dy][21] = 'd'; }
+  if (two) {
+    // Zotteln: Kappe auf beiden Höckern und Bart unter dem Hals
+    for (const hx of [5, 6, 7, 11, 12, 13]) for (let y = 0; y < g.length; y++) if (g[y][hx] !== '.') { g[y][hx] = 'm'; break; }
+    const beard = drink ? [[16, 12], [17, 13], [18, 14]] : [[15, 10], [16, 9], [16, 8], [17, 7]];
+    for (const [x, y] of beard) if (y + (drink ? 0 : dy) < g.length) g[y + (drink ? 0 : dy)][x] = 'm';
+  }
   return outline(g, 'o');
 }
 
 // Front- (back=false) bzw. Rückansicht (back=true). Füße auf Zeile 16.
-function camelFront(frame, tail, pose, back) {
+function camelFront(frame, tail, pose, back, two = false) {
   const g = blank(13, 19), dy = pose === 'sit' ? 4 : 0;
   if (pose !== 'sit') {
     const lift = pose === 'walk' ? [1, 0, 2, 0][frame] : 0; // 1: links hoch, 2: rechts hoch
@@ -63,7 +79,10 @@ function camelFront(frame, tail, pose, back) {
   }
   const bcy = 10 + dy, hcy = 7.3 + dy;
   const body = (x, y) => inEll(x, y, 6, bcy, 3.7, 2.7);
-  const hump = (x, y) => y <= bcy && inEll(x, y, 6, hcy, 2.9, 2.5);
+  // Trampeltier: der hintere Höcker schaut über den vorderen, dazwischen eine Kerbe
+  const hump = two
+    ? (x, y) => y <= bcy && (inEll(x, y, 6, hcy + 0.8, 3, 2.2) || inEll(x, y, 6, hcy - 1.2, 2, 2.4))
+    : (x, y) => y <= bcy && inEll(x, y, 6, hcy, 2.9, 2.5);
   const neckHead = (x, y) => back
     ? (inEll(x, y, 6, 3.6 + dy, 1.7, 1.5) || (x >= 5 && x <= 7 && y >= 4 + dy && y <= 8 + dy) || ((x === 5 || x === 7) && y === 2 + dy))
     : (inEll(x, y, 6, 3.6 + dy, 2, 1.8) || (x >= 5 && x <= 7 && y >= 4 + dy && y <= 9 + dy) || ((x === 4 || x === 8) && y === 2 + dy));
@@ -78,6 +97,14 @@ function camelFront(frame, tail, pose, back) {
     paint(g, neckHead, 'b');
     g[3 + dy][5] = 'n'; g[3 + dy][7] = 'n';
     for (let x = 5; x <= 7; x++) g[5 + dy][x] = 'd';
+    if (two) for (let y = 6; y <= 9; y++) g[y + dy][6] = 'm'; // Bart
+  }
+  if (two) {
+    // Zotteln auf den Höckerspitzen; Kerbe zwischen den Höckern
+    for (let x = 5; x <= 7; x++) for (let y = 0; y < g.length; y++) if (g[y][x] !== '.') { g[y][x] = 'm'; break; }
+    // von hinten: Fellkante zwischen hinterem (nahem) und vorderem Höcker
+    const near = (x, y) => inEll(x, y, 6, hcy + 0.8, 3, 2.2);
+    if (back) paint(g, (x, y) => y > 0 && near(x, y) && !near(x, y - 1) && g[y][x] !== '.', 'm');
   }
   return outline(g, 'o');
 }
@@ -85,16 +112,20 @@ function camelFront(frame, tail, pose, back) {
 /** Frames: 0-3 gehen, 4 stehen, 5 liegen, 6 trinken. Richtungen: 0 rechts, 1 runter, 2 links, 3 hoch. */
 export const FRAME = { STAND: 4, SIT: 5, DRINK: 6 };
 
-function camelGridFor(dir, f, tail) {
+function camelGridFor(dir, f, tail, two) {
   const pose = f < 4 ? 'walk' : f === FRAME.STAND ? 'stand' : f === FRAME.SIT ? 'sit' : 'drink';
-  if (dir === 0) return camelSide(f, tail, pose);
-  if (dir === 2) return mirror(camelSide(f, tail, pose));
-  return camelFront(f, tail, pose === 'drink' ? 'stand' : pose, dir === 3);
+  if (dir === 0) return camelSide(f, tail, pose, two);
+  if (dir === 2) return mirror(camelSide(f, tail, pose, two));
+  return camelFront(f, tail, pose === 'drink' ? 'stand' : pose, dir === 3, two);
 }
 
-/** CAMEL_SPRITES[pal][dir][frame][tail] */
-export const CAMEL_SPRITES = PALS.map(p => [0, 1, 2, 3].map(d => [0, 1, 2, 3, 4, 5, 6].map(f => [0, 1].map(t =>
-  toCanvas(camelGridFor(d, f, t), { ...p, L: p.b, f: p.d })))));
+const spriteSet = (pals, two) => pals.map(p => [0, 1, 2, 3].map(d => [0, 1, 2, 3, 4, 5, 6].map(f => [0, 1].map(t =>
+  toCanvas(camelGridFor(d, f, t, two), { ...p, L: p.b, f: p.d })))));
+
+/** CAMEL_SPRITES[pal][dir][frame][tail] – Dromedare */
+export const CAMEL_SPRITES = spriteSet(PALS, false);
+/** BACTRIAN_SPRITES[pal][dir][frame][tail] – Trampeltiere */
+export const BACTRIAN_SPRITES = spriteSet(BACTRIAN_PALS, true);
 
 function shadowCanvas(rx) {
   const c = document.createElement('canvas');
@@ -106,10 +137,54 @@ function shadowCanvas(rx) {
 /** Schatten je Blickrichtung. */
 export const CAMEL_SHADOWS = [shadowCanvas(9), shadowCanvas(5), shadowCanvas(9), shadowCanvas(5)];
 
-/** Bounding-Box eines Kamels in Weltkoordinaten (Füße auf c.y). */
+/* ---------- Fohlen ---------- */
+
+/** Fohlen sind so groß wie ein erwachsenes Kamel mal BABY_SCALE. */
+export const BABY_SCALE = 0.64;
+const CAMEL_FOOT_ROW = 16;
+const BABY_FOOT_ROW = Math.round(CAMEL_FOOT_ROW * BABY_SCALE);
+
+/**
+ * Verkleinert ein Zeichen-Raster flächengewichtet: Ein Zielpixel wird gefüllt, wenn das
+ * Original es zu mindestens 40 % bedeckt, mit der häufigsten Farbe. Dünne Beine und das
+ * Auge (n) gehen so nicht verloren, anders als beim einfachen Weglassen von Zeilen.
+ */
+function shrinkGrid(g, k) {
+  const h = g.length, w = g[0].length, th = Math.round(h * k), tw = Math.round(w * k), out = blank(tw, th);
+  for (let ty = 0; ty < th; ty++) for (let tx = 0; tx < tw; tx++) {
+    const x0 = tx / k, x1 = (tx + 1) / k, y0 = ty / k, y1 = (ty + 1) / k, acc = {};
+    let filled = 0;
+    for (let sy = Math.floor(y0); sy < Math.min(h, Math.ceil(y1)); sy++)
+      for (let sx = Math.floor(x0); sx < Math.min(w, Math.ceil(x1)); sx++) {
+        const ch = g[sy][sx];
+        if (ch === '.') continue;
+        const a = (Math.min(x1, sx + 1) - Math.max(x0, sx)) * (Math.min(y1, sy + 1) - Math.max(y0, sy));
+        acc[ch] = (acc[ch] ?? 0) + a * (ch === 'n' ? 4 : 1);
+        filled += a;
+      }
+    if (filled >= 0.4 / (k * k)) out[ty][tx] = Object.keys(acc).reduce((a, b) => acc[a] >= acc[b] ? a : b);
+  }
+  return out;
+}
+
+/**
+ * Fohlen-Raster: Umriss (o) des erwachsenen Rasters entfernen, verkleinern, neu umranden.
+ * So bleibt der Umriss auch beim kleinen Sprite durchgehend einen Pixel breit.
+ */
+const babyGrid = g => outline(shrinkGrid(g.map(r => r.map(ch => ch === 'o' ? '.' : ch)), BABY_SCALE), 'o');
+
+const babySet = (pals, two) => pals.map(p => [0, 1, 2, 3].map(d => [0, 1, 2, 3, 4, 5, 6].map(f => [0, 1].map(t =>
+  toCanvas(babyGrid(camelGridFor(d, f, t, two)), { ...p, L: p.b, f: p.d })))));
+/** BABY_SPRITES[pal][dir][frame][tail], wie CAMEL_SPRITES. */
+export const BABY_SPRITES = babySet(PALS, false);
+/** Trampeltier-Fohlen, wie BACTRIAN_SPRITES. */
+export const BABY_BACTRIAN_SPRITES = babySet(BACTRIAN_PALS, true);
+export const BABY_SHADOWS = [shadowCanvas(6), shadowCanvas(3), shadowCanvas(6), shadowCanvas(3)];
+
+/** Bounding-Box eines Kamels in Weltkoordinaten (Füße auf c.y); Fohlen (c.grow > 0) sind kleiner. */
 export function camelBox(c) {
-  const s = CAMEL_SPRITES[0][c.dir][0][0];
-  return { x: Math.round(c.x) - (s.width >> 1), y: Math.round(c.y) - 16, w: s.width, h: s.height };
+  const baby = c.grow > 0, s = (baby ? BABY_SPRITES : CAMEL_SPRITES)[0][c.dir][0][0];
+  return { x: Math.round(c.x) - (s.width >> 1), y: Math.round(c.y) - (baby ? BABY_FOOT_ROW : CAMEL_FOOT_ROW), w: s.width, h: s.height };
 }
 
 /* ---------- Effekte ---------- */
