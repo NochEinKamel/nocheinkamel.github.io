@@ -37,7 +37,10 @@ export function buildWorld() {
   pond.rx = Math.round(Math.min(pr * grow, W / 2 - 34));
   pond.ry = Math.round(Math.min(pr * 0.68 * grow, H / 2 - 40));
   pond.cx = Math.round(pond.rx + 30 + pond.fx * Math.max(0, W - 2 * pond.rx - 60));
-  pond.cy = Math.round(pond.ry + 44 + pond.fy * Math.max(0, H - 2 * pond.ry - 74));
+  // Der Teich liegt ganz unterhalb des oberen Drittels, damit HUD und Knöpfe ihn nicht verdecken.
+  // Auf sehr flachen Bildschirmen rutscht er so weit hoch wie nötig.
+  const pondLo = Math.max(pond.ry + 44, Math.ceil(H / 3) + pond.ry), pondHi = H - pond.ry - 30;
+  pond.cy = Math.round(Math.min(pondLo, pondHi) + pond.fy * Math.max(0, pondHi - pondLo));
   const waterPx = [];
 
   rng(SEED.ground, () => {
