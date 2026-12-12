@@ -1,7 +1,7 @@
 /** Kamel-Verhalten: Spawnen, Umherlaufen, Trinken, Dösen. */
 import { state } from './state.js';
 import { rnd } from './pixel.js';
-import { PAL_WEIGHTS, FRAME, CAMEL_SPRITES } from './sprites.js';
+import { PAL_WEIGHTS, BACTRIAN_PAL_WEIGHTS, FRAME, CAMEL_SPRITES, BACTRIAN_SPRITES, BABY_SPRITES, BABY_BACTRIAN_SPRITES } from './sprites.js';
 import { blocked, pathClear, lpath } from './world.js';
 import { areaCamelCap, STALL_BASE, STALL_STEP } from './economy.js';
 
@@ -12,6 +12,16 @@ const NAMES = ['Kurt', 'Hildegard', 'Brösel', 'Frieda', 'Höcker-Horst', 'Sandr
   'Wüsten-Willi', 'Dünen-Dieter', 'Gisela', 'Bruno', 'Oase-Olga', 'Fatima', 'Paul', 'Zimtstern', 'Helmut',
   'Saharah', 'Knut', 'Dattel', 'Trudi', 'Erwin', 'Krümel', 'Ilse', 'Yusuf', 'Rudi', 'Mila', 'Ottokar', 'Sternchen'];
 let nameIdx = Math.random() * NAMES.length | 0;
+const BACTRIAN_NAMES = ['Batu', 'Zottel', 'Gobi-Gustav', 'Doppel-Dora', 'Temür', 'Flauschi', 'Steppen-Stefan',
+  'Wolle', 'Altai', 'Zwei-Höcker-Hanna', 'Puschel', 'Bolor', 'Tundra-Toni', 'Mähnchen', 'Oyuna', 'Filz-Fritz'];
+let bactrianIdx = Math.random() * BACTRIAN_NAMES.length | 0;
+
+/** Kamelarten. Trampeltiere haben zwei Höcker, ernten mehr und haben seltener Durst. */
+export const KINDS = {
+  dromedar: { label: 'Dromedar', names: () => NAMES[(nameIdx++) % NAMES.length], pals: PAL_WEIGHTS, sprites: CAMEL_SPRITES, babySprites: BABY_SPRITES, thirst: 1 },
+  trampeltier: { label: 'Trampeltier', names: () => BACTRIAN_NAMES[(bactrianIdx++) % BACTRIAN_NAMES.length], pals: BACTRIAN_PAL_WEIGHTS, sprites: BACTRIAN_SPRITES, babySprites: BABY_BACTRIAN_SPRITES, thirst: 0.6 },
+};
+export const kindOf = c => KINDS[c.kind] ?? KINDS.dromedar;
 
 export const STATUS = { walk: 'schlendert', idle: 'guckt rum', sit: 'döst', drink: 'trinkt' };
 
@@ -77,18 +87,21 @@ function decide(c) {
 
 /* ---------- Spawnen ---------- */
 
-function newCamel(x, y, saved = null) {
+function newCamel(x, y, saved = null, kind = 'dromedar') {
+  kind = saved?.kind in KINDS ? saved.kind : kind;
+  const K = KINDS[kind];
   const c = {
+    kind,
     x, y,
     dir: Math.random() * 4 | 0,
     state: 'idle', t: rnd(0.5, 3),
     path: [], after: null,
     anim: 0, lastF: -1, tail: 0,
     thirst: rnd(0, 0.9), thirstRate: 1 / rnd(45, 100),
-    name: saved?.name ?? NAMES[(nameIdx++) % NAMES.length],
-    pal: saved?.pal in CAMEL_SPRITES ? saved.pal : PAL_WEIGHTS[Math.random() * PAL_WEIGHTS.length | 0],
+    name: saved?.name ?? K.names(),
+    pal: saved?.pal in K.sprites ? saved.pal : K.pals[Math.random() * K.pals.length | 0],
     petT: 0,
-    speed: rnd(7, 10),
+    speed: kind === 'trampeltier' ? rnd(6, 8) : rnd(7, 10), // Trampeltiere trotten gemütlicher
     grow: Math.max(0, +saved?.grow || 0), // Sekunden, bis ein Fohlen erwachsen ist; 0 = erwachsen
     mom: null,
   };
@@ -112,8 +125,8 @@ export function spawnInitial(saved, n) {
   }
 }
 
-/** Lässt ein Kamel vom Bildschirmrand hereinlaufen. Gibt das Kamel oder null zurück. */
-export function spawnFromEdge() {
+/** Lässt ein Kamel der Art `kind` vom Bildschirmrand hereinlaufen. Gibt das Kamel oder null zurück. */
+export function spawnFromEdge(kind = 'dromedar') {
   const { W, H } = state;
   if (state.camels.length >= maxCamels()) return null;
   for (let t = 0; t < 30; t++) {
@@ -127,7 +140,7 @@ export function spawnFromEdge() {
     if (blocked(tx, ty)) continue;
     const pts = [[x, y], [tx, ty]];
     if (!pathClear(pts)) continue;
-    const c = newCamel(x, y);
+    const c = newCamel(x, y, null, kind);
     setPath(c, pts);
     return c;
   }
@@ -154,22 +167,27 @@ export const isAdult = c => !(c.grow > 0);
 
 /**
  * Zwei erwachsene Kamele bekommen ein Fohlen, wenn im Stall Platz ist. Die Mutter ist
- * bevorzugt eines, das gerade an der Oase trinkt. Das Fell kommt von Mutter oder Vater,
- * selten auch eine ganz neue Farbe. Gibt das Fohlen oder null zurück.
+ * bevorzugt eines, das gerade an der Oase trinkt. Der Vater ist von derselben Art, das Fohlen
+ * auch. Das Fell kommt von Mutter oder Vater, selten auch eine ganz neue Farbe der Art. Gibt das Fohlen oder null zurück.
  */
 export function tryBreed() {
   const adults = state.camels.filter(isAdult);
   if (adults.length < 2 || state.camels.length >= maxCamels()) return null;
-  const drinking = adults.filter(c => c.state === 'drink');
-  const mom = (drinking.length ? drinking : adults)[Math.random() * (drinking.length || adults.length) | 0];
-  const others = adults.filter(c => c !== mom);
+  const sameKind = (a, b) => (a.kind ?? 'dromedar') === (b.kind ?? 'dromedar');
+  const canPair = adults.filter(c => adults.some(o => o !== c && sameKind(o, c)));
+  if (!canPair.length) return null;
+  const drinking = canPair.filter(c => c.state === 'drink');
+  const pool = drinking.length ? drinking : canPair;
+  const mom = pool[Math.random() * pool.length | 0];
+  const others = adults.filter(c => c !== mom && sameKind(c, mom));
   const dad = others[Math.random() * others.length | 0];
+  const K = kindOf(mom);
   for (let t = 0; t < 30; t++) {
     const x = Math.round(mom.x + rnd(-12, 12)), y = Math.round(mom.y + rnd(2, 8));
     if (x < 12 || x > state.W - 12 || y < 20 || y > state.H - 6 || blocked(x, y)) continue;
     const r = Math.random();
-    const pal = r < 0.1 ? PAL_WEIGHTS[Math.random() * PAL_WEIGHTS.length | 0] : r < 0.55 ? mom.pal : dad.pal;
-    const baby = newCamel(x, y, { pal, grow: GROW_TIME });
+    const pal = r < 0.1 ? K.pals[Math.random() * K.pals.length | 0] : r < 0.55 ? mom.pal : dad.pal;
+    const baby = newCamel(x, y, { pal, grow: GROW_TIME, kind: mom.kind });
     baby.mom = mom;
     baby.dir = mom.dir;
     baby.speed = mom.speed * 1.15;
@@ -229,7 +247,7 @@ function leavePrint(c, f) {
 }
 
 export function updateCamel(c, dt) {
-  c.thirst += dt * c.thirstRate * (state.upgrades.well ? 0.6 : 1);
+  c.thirst += dt * c.thirstRate * kindOf(c).thirst * (state.upgrades.well ? 0.6 : 1);
   c.petT -= dt;
   if (c.grow > 0) { c.grow -= dt; if (c.grow <= 0) { c.grow = 0; c.mom = null; c.grewUp = true; } }
   c.t -= dt;
