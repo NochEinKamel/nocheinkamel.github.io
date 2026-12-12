@@ -51,8 +51,22 @@ function tryDrink(c) {
   return false;
 }
 
+/** Fohlen bleiben in der Nähe der Mutter: liegt sie zu weit weg, läuft es zu ihr. */
+function followMom(c) {
+  const m = c.mom;
+  if (!m || !state.camels.includes(m) || Math.hypot(m.x - c.x, m.y - c.y) < 22) return false;
+  for (let t = 0; t < 8; t++) {
+    const tx = Math.round(m.x + rnd(-14, 14)), ty = Math.round(m.y + rnd(-6, 6));
+    if (blocked(tx, ty)) continue;
+    const pts = lpath(c.x, c.y, tx, ty, Math.random() < 0.5);
+    if (pathClear(pts)) { setPath(c, pts); return true; }
+  }
+  return false;
+}
+
 function decide(c) {
   if (c.thirst > 1 && tryDrink(c)) return;
+  if (c.grow > 0 && Math.random() < 0.8 && followMom(c)) return;
   if (c.state === 'sit') { c.state = 'idle'; c.t = rnd(1.5, 3); return; }
   const r = Math.random();
   if (r < 0.5 && wander(c)) return;
@@ -75,6 +89,8 @@ function newCamel(x, y, saved = null) {
     pal: saved?.pal in CAMEL_SPRITES ? saved.pal : PAL_WEIGHTS[Math.random() * PAL_WEIGHTS.length | 0],
     petT: 0,
     speed: rnd(7, 10),
+    grow: Math.max(0, +saved?.grow || 0), // Sekunden, bis ein Fohlen erwachsen ist; 0 = erwachsen
+    mom: null,
   };
   state.camels.push(c);
   return c;
@@ -129,6 +145,40 @@ export function relocateCamels() {
   }
 }
 
+/* ---------- Nachwuchs ---------- */
+
+/** So lange bleibt ein Fohlen klein. */
+export const GROW_TIME = 240;
+
+export const isAdult = c => !(c.grow > 0);
+
+/**
+ * Zwei erwachsene Kamele bekommen ein Fohlen, wenn im Stall Platz ist. Die Mutter ist
+ * bevorzugt eines, das gerade an der Oase trinkt. Das Fell kommt von Mutter oder Vater,
+ * selten auch eine ganz neue Farbe. Gibt das Fohlen oder null zurück.
+ */
+export function tryBreed() {
+  const adults = state.camels.filter(isAdult);
+  if (adults.length < 2 || state.camels.length >= maxCamels()) return null;
+  const drinking = adults.filter(c => c.state === 'drink');
+  const mom = (drinking.length ? drinking : adults)[Math.random() * (drinking.length || adults.length) | 0];
+  const others = adults.filter(c => c !== mom);
+  const dad = others[Math.random() * others.length | 0];
+  for (let t = 0; t < 30; t++) {
+    const x = Math.round(mom.x + rnd(-12, 12)), y = Math.round(mom.y + rnd(2, 8));
+    if (x < 12 || x > state.W - 12 || y < 20 || y > state.H - 6 || blocked(x, y)) continue;
+    const r = Math.random();
+    const pal = r < 0.1 ? PAL_WEIGHTS[Math.random() * PAL_WEIGHTS.length | 0] : r < 0.55 ? mom.pal : dad.pal;
+    const baby = newCamel(x, y, { pal, grow: GROW_TIME });
+    baby.mom = mom;
+    baby.dir = mom.dir;
+    baby.speed = mom.speed * 1.15;
+    for (const c of [mom, dad, baby]) state.hearts.push({ x: c.x, y: c.y - 6, t: 0 });
+    return { baby, mom, dad };
+  }
+  return null;
+}
+
 /**
  * Nach einem Kauf, der die Wüste verändert: nur Kamele umsetzen, die jetzt in einem
  * Bau stehen, und Wege abbrechen, die durch einen Bau führen. Alle anderen laufen weiter.
@@ -181,6 +231,7 @@ function leavePrint(c, f) {
 export function updateCamel(c, dt) {
   c.thirst += dt * c.thirstRate * (state.upgrades.well ? 0.6 : 1);
   c.petT -= dt;
+  if (c.grow > 0) { c.grow -= dt; if (c.grow <= 0) { c.grow = 0; c.mom = null; c.grewUp = true; } }
   c.t -= dt;
   if (Math.random() < dt * (c.state === 'walk' ? 0.8 : 0.5)) c.tail ^= 1;
 
