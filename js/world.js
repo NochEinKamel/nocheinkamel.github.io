@@ -197,6 +197,15 @@ export function pathClear(pts) {
   return true;
 }
 
-/** L-förmiger Pfad (nur achsparallele Bewegung). */
-export const lpath = (x0, y0, x1, y1, hFirst) =>
-  hFirst ? [[x0, y0], [x1, y0], [x1, y1]] : [[x0, y0], [x0, y1], [x1, y1]];
+/**
+ * Knick-Pfad aus einem schrägen Stück (genau 45°) und einem geraden Stück, wie in
+ * klassischen Pixelspielen mit acht Laufrichtungen. `diagFirst` legt fest, ob das
+ * Kamel erst schräg oder erst gerade läuft. Liegt das Ziel genau gerade oder genau
+ * schräg, bleibt nur ein Stück übrig.
+ */
+export function lpath(x0, y0, x1, y1, diagFirst) {
+  const dx = x1 - x0, dy = y1 - y0, d = Math.min(Math.abs(dx), Math.abs(dy));
+  const sx = Math.sign(dx) * d, sy = Math.sign(dy) * d;
+  const mid = diagFirst ? [x0 + sx, y0 + sy] : [x1 - sx, y1 - sy];
+  return [[x0, y0], mid, [x1, y1]].filter((p, i, a) => i === 0 || p[0] !== a[i - 1][0] || p[1] !== a[i - 1][1]);
+}
