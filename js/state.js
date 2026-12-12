@@ -13,7 +13,8 @@ export const state = {
   // Welt
   bg: null,       // vorgerenderter Hintergrund
   pond: null,     // {cx, cy, rx, ry}
-  decor: [],      // Palmen, Kakteen, Felsen
+  decor: [],      // Palmen, Kakteen, Felsen, Bauten
+  palmCount: 0,   // Palmen insgesamt (Grundbestand + gekaufte)
   waterPx: [],    // flaches [x0,y0,x1,y1,...] aller Wasserpixel
 
   // Bewohner & Effekte
@@ -27,6 +28,8 @@ export const state = {
   // Spielstand
   dates: 0,       // Datteln im Vorrat
   totalDates: 0,  // je geerntete Datteln insgesamt
+  seed: (Math.random() * 2 ** 32) >>> 0, // fester Zufall für die Wüste dieses Spielstands
+  upgrades: { palm: 0, well: 0, oasis: 0, sail: 0, stall: 0 }, // gekaufte Stufen
 
   // Interaktion
   selected: null,

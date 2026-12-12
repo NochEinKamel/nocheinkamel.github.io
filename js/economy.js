@@ -7,8 +7,8 @@ import { rnd } from './pixel.js';
 
 /* ---------- Balance ---------- */
 
-/** Grundertrag der Oase in Datteln pro Sekunde, auch ohne Kamele. */
-const BASE_RATE = 0.6;
+/** Jede Palme wirft so viele Datteln pro Sekunde ab, auch ohne Kamele. */
+const RATE_PER_PALM = 0.3;
 /** Jedes Kamel hilft beim Ernten und bringt so viel zusätzlich pro Sekunde. */
 const RATE_PER_CAMEL = 0.2;
 /** Mit so vielen Kamelen startet ein neuer Stall. */
@@ -27,7 +27,43 @@ const SAVE_KEY = 'kamelstall-save-v1';
 
 /* ---------- Werte ---------- */
 
-export const rate = () => BASE_RATE + RATE_PER_CAMEL * state.camels.length;
+/**
+ * Die Bauten. `max` ist die höchste Stufe, `cost` wächst je Stufe um `growth`.
+ * Die Wirkung steckt in rate() und in camels.js (Durst, Platz im Stall).
+ */
+export const UPGRADES = [
+  { id: 'palm', name: 'Palme', desc: 'Noch eine Palme an der Oase: +0,3 Datteln pro Sek.', base: 30, growth: 1.8, max: 6 },
+  { id: 'stall', name: 'Stall', desc: 'Ein Zelt für die Herde: +6 Plätze für Kamele.', base: 50, growth: 2.2, max: 8 },
+  { id: 'sail', name: 'Schattensegel', desc: 'Ausgeruhte Kamele ernten fleißiger: +15 % auf alles.', base: 90, growth: 2.4, max: 4 },
+  { id: 'well', name: 'Brunnen', desc: 'Frisches Wasser: Kamele ernten 50 % mehr und haben seltener Durst.', base: 150, growth: 3, max: 3 },
+  { id: 'oasis', name: 'Größere Oase', desc: 'Der Teich wächst: +25 % auf alles.', base: 300, growth: 3.5, max: 3 },
+];
+
+export const level = id => state.upgrades[id] ?? 0;
+export const upgradeCost = u => Math.round(u.base * u.growth ** level(u.id));
+
+/** Kamelplätze: 10 im Grundbestand, 6 mehr je Stall-Stufe, gedeckelt durch die Fläche der Wüste. */
+export const STALL_BASE = 10, STALL_STEP = 6;
+export const areaCamelCap = () => Math.max(30, Math.round(state.W * state.H / 6000));
+
+/** Höchste sinnvolle Stufe; der Stall endet, sobald die Wüste keine Kamele mehr fasst. */
+export function upgradeMax(u) {
+  if (u.id !== 'stall') return u.max;
+  return Math.min(u.max, Math.ceil((areaCamelCap() - STALL_BASE) / STALL_STEP));
+}
+
+/** Kauft eine Stufe, wenn genug Datteln da sind. */
+export function buyUpgrade(u) {
+  if (level(u.id) >= upgradeMax(u) || !trySpend(upgradeCost(u))) return false;
+  state.upgrades[u.id] = level(u.id) + 1;
+  return true;
+}
+
+export const rate = () => {
+  const camels = RATE_PER_CAMEL * state.camels.length * (1 + 0.5 * level('well'));
+  const bonus = (1 + 0.25 * level('oasis')) * (1 + 0.15 * level('sail'));
+  return (RATE_PER_PALM * state.palmCount + camels) * bonus;
+};
 
 /** Preis für das nächste Kamel, wächst mit jedem Kamel über dem Startbestand. */
 export const camelCost = () =>
@@ -98,6 +134,8 @@ export function save() {
       t: Date.now(),
       dates: state.dates,
       totalDates: state.totalDates,
+      seed: state.seed,
+      upgrades: state.upgrades,
       camels: state.camels.map(c => ({ name: c.name, pal: c.pal })),
     }));
   } catch { /* privater Modus oder Speicher voll: dann eben ohne */ }
@@ -110,6 +148,8 @@ export function load() {
     if (!d || d.v !== 1) return null;
     state.dates = +d.dates || 0;
     state.totalDates = +d.totalDates || 0;
+    if (Number.isFinite(d.seed)) state.seed = d.seed >>> 0;
+    for (const u of UPGRADES) state.upgrades[u.id] = Math.max(0, Math.min(u.max, d.upgrades?.[u.id] | 0));
     return { camels: Array.isArray(d.camels) ? d.camels : [], t: +d.t || Date.now() };
   } catch {
     return null;

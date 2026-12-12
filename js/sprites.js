@@ -262,3 +262,74 @@ export function makePalm() {
 
   return toCanvas(g, PALM_COLORS);
 }
+
+/* ---------- Bauten (Upgrades) ---------- */
+
+/** Brunnen: Steinring mit Wasser, Holzgestell, Dach und Eimer. Fuß auf der untersten Zeile, mittig. */
+export const WELL_FOOT = { x: 9, y: 19 };
+export function makeWell() {
+  const g = gridFrom(['', 
+    '..RRRRRRRRRRRRR..',
+    '.RrrrrrrrrrrrrrR.',
+    'RrrrrrrrrrrrrrrrR',
+    '..W...........W..',
+    '..W.....e.....W..',
+    '..WwwwwwewwwwwwW.',
+    '..W.....e.....W..',
+    '..W....bbb....W..',
+    '..W....bBb....W..',
+    '..W...........W..',
+    '.sSsSsSsSsSsSsSs.',
+    'sSaaaaaaaaaaaaaSs',
+    'sSAaaaaaaaaaaaASs',
+    'SsSsSsSsSsSsSsSsS',
+    'sSsqsSsqsSsqsSsqs',
+    'SsSsSsSsSsSsSsSsS',
+    'qsSsqsSsqsSsqsSsq',
+    '.qqqqqqqqqqqqqqq.',
+    '.................',
+  ].map(r => `.${r.padEnd(17, '.')}.`));
+  return toCanvas(outline(g), {
+    R: '#7a3b2a', r: '#a8573a', W: '#7a522b', w: '#a8763f', e: '#d9c08a', b: '#8a5a2a', B: '#5a3618',
+    s: '#c2a787', S: '#9a8064', q: '#735c45', a: '#3f8fd0', A: '#5fb0e0', k: '#3e2f22',
+  });
+}
+
+/** Schattensegel: zwei Stangen, gestreiftes Tuch mit Durchhang. Fuß = Mitte zwischen den Stangen. */
+export const SAIL_W = 34, SAIL_H = 22;
+export const SAIL_FOOT = { x: 17, y: 20 };
+export function makeSail(hue = 0) {
+  const g = blank(SAIL_W, SAIL_H), [l, r] = [2, SAIL_W - 3];
+  for (const x of [l, r]) for (let y = 3; y <= 20; y++) g[y][x] = 'p';
+  for (let x = l + 1; x < r; x++) {
+    const t = (x - l) / (r - l), sag = Math.round(Math.sin(Math.PI * t) * 3);
+    const ch = Math.floor((x - l - 1) / 4) % 2 ? 'c' : 'C';
+    for (let y = 2 + sag; y <= 9 + sag; y++) g[y][x] = y === 9 + sag ? 'd' : (y === 2 + sag ? 'h' : ch);
+  }
+  for (const x of [l, r]) g[2][x] = 'p';
+  const stripes = [['#e8433a', '#fff3d6'], ['#3f8fd0', '#fff3d6'], ['#57a83f', '#f6dcaa'], ['#e0a93a', '#fff3d6']][hue % 4];
+  return toCanvas(outline(g), { p: '#7a522b', c: stripes[1], C: stripes[0], h: '#ffffff', d: '#b98a52', k: '#3e2a18' });
+}
+
+/** Beduinenzelt als Stall: gestreiftes Dach, dunkler Eingang, Heu davor. Fuß = Mitte unten. */
+export const TENT_W = 33, TENT_H = 21;
+export const TENT_FOOT = { x: 16, y: 19 };
+export function makeTent() {
+  const g = blank(TENT_W, TENT_H), mid = 16;
+  for (let y = 1; y <= 9; y++) {
+    const half = 4 + y * 1.4;
+    for (let x = Math.round(mid - half); x <= Math.round(mid + half); x++)
+      if (x > 0 && x < TENT_W - 1) g[y][x] = Math.floor((x + 2) / 4) % 2 ? 'r' : 'R';
+  }
+  for (let y = 10; y <= 18; y++) for (let x = 4; x <= 28; x++) {
+    const door = Math.abs(x - mid) <= 4 - Math.max(0, 12 - y) * 0.6;
+    g[y][x] = door ? (y > 16 ? 'o' : 'O') : (x === 4 || x === 28 ? 'P' : (Math.floor((x + 2) / 4) % 2 ? 'w' : 'W'));
+  }
+  for (const [x, y] of [[mid, 0], [mid, 1]]) g[y][x] = 'P';
+  // Heuballen links vor dem Zelt
+  for (let y = 15; y <= 18; y++) for (let x = 1; x <= 6; x++) g[y][x] = (x + y) % 3 ? 'h' : 'H';
+  return toCanvas(outline(g), {
+    R: '#5a2a1a', r: '#8a4a2a', W: '#a86f37', w: '#c99a5c', O: '#2a1408', o: '#3e2412', P: '#4a2a12',
+    h: '#e8c46a', H: '#c29a3a', k: '#26150a',
+  });
+}
