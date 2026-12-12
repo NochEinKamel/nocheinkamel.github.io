@@ -309,7 +309,7 @@ export function updateCamel(c, dt) {
       c.anim += step / 4;
       step = 0;
     }
-    tread(c.x, c.y, c.dir, Math.abs(c.x - x0) + Math.abs(c.y - y0), c.grow > 0 ? 0.5 : 1); // Fohlen treten leichter auf
+    tread(c.x, c.y, c.dir, Math.hypot(c.x - x0, c.y - y0), c.grow > 0 ? 0.5 : 1); // Fohlen treten leichter auf
     const f = Math.floor(c.anim) % 4;
     if (f !== c.lastF && (f === 0 || f === 2)) leavePrint(c, f);
     c.lastF = f;
