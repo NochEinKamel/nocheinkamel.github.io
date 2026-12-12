@@ -3,12 +3,14 @@ import { state } from './state.js';
 import { rnd } from './pixel.js';
 import { camelBox } from './sprites.js';
 import { buildWorld } from './world.js';
-import { spawnInitial, spawnFromEdge, relocateCamels, settleCamels, updateCamel, pet, maxCamels } from './camels.js';
+import {
+  spawnInitial, spawnFromEdge, relocateCamels, settleCamels, updateCamel, pet, maxCamels, tryBreed,
+} from './camels.js';
 import { Renderer } from './render.js';
 import {
   START_CAMELS, PET_COOLDOWN, rate, camelCost, petBonus, earn, trySpend, updateHarvest,
   popup, fmt, fmtDuration, save, load, applyOffline,
-  UPGRADES, level, upgradeCost, upgradeMax, buyUpgrade,
+  UPGRADES, level, upgradeCost, upgradeMax, buyUpgrade, BREED_EVERY,
 } from './economy.js';
 
 const canvas = document.getElementById('c');
@@ -26,6 +28,7 @@ const shopList = document.getElementById('shop-list');
 const renderer = new Renderer(canvas);
 let weedT = 8;
 let saveT = 10;
+let breedT = rnd(...BREED_EVERY);
 
 const hideHint = () => hintEl.classList.add('hidden');
 
@@ -106,7 +109,26 @@ function tickList(list, dt, maxT) {
 
 function update(dt) {
   state.time += dt;
-  for (const c of state.camels) updateCamel(c, dt);
+  for (const c of state.camels) {
+    updateCamel(c, dt);
+    if (c.grewUp) {
+      c.grewUp = false;
+      popup(c.x, c.y - 18, `${c.name} ist groß!`);
+      hudCache = '';
+    }
+  }
+
+  breedT -= dt;
+  if (breedT <= 0) {
+    breedT = rnd(...BREED_EVERY);
+    const born = tryBreed();
+    if (born) {
+      popup(born.baby.x, born.baby.y - 14, 'Nachwuchs!');
+      updateCount();
+      hudCache = '';
+      save();
+    }
+  }
   tickList(state.prints, dt, 30);
   tickList(state.hearts, dt, 1.4);
   tickList(state.drops, dt, 1.6);
@@ -207,6 +229,7 @@ function resize(first) {
     spawnInitial(saved?.camels, START_CAMELS);
     if (saved) {
       const { gain, away } = applyOffline(saved.t);
+      for (const c of state.camels) if (c.grow > 0) c.grow = Math.max(1, c.grow - away); // Fohlen wachsen auch, wenn du weg bist
       if (gain >= 1) showToast(`Während du weg warst (${fmtDuration(away)}),<br>haben deine Kamele <b>${fmt(gain)} Datteln</b> geerntet.<br><small>Tippen zum Schließen</small>`);
     }
   } else relocateCamels();
