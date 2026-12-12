@@ -264,6 +264,12 @@ function leavePrint(c, f) {
   if (state.prints.length > 700) state.prints.shift();
 }
 
+/**
+ * Blickrichtung beim Laufen. Es gibt nur Sprites für vier Richtungen: Schräg laufende
+ * Kamele zeigen die Seitenansicht, nur fast senkrecht laufende die Front oder den Rücken.
+ */
+const walkDir = (dx, dy) => Math.abs(dx) * 2 >= Math.abs(dy) ? (dx > 0 ? 0 : 2) : (dy > 0 ? 1 : 3);
+
 export function updateCamel(c, dt) {
   c.thirst += dt * c.thirstRate * kindOf(c).thirst * (state.upgrades.well ? 0.6 : 1);
   c.petT -= dt;
@@ -276,10 +282,9 @@ export function updateCamel(c, dt) {
   if (c.state === 'walk') {
     let step = c.speed * dt;
     while (step > 0 && c.path.length) {
-      const wp = c.path[0], dx = wp.x - c.x, dy = wp.y - c.y, dist = Math.abs(dx) + Math.abs(dy);
+      const wp = c.path[0], dx = wp.x - c.x, dy = wp.y - c.y, dist = Math.hypot(dx, dy);
       if (dist <= step) { c.x = wp.x; c.y = wp.y; step -= dist; c.path.shift(); c.anim += dist / 4; continue; }
-      if (Math.abs(dx) > 0.001) { c.x += Math.sign(dx) * Math.min(step, Math.abs(dx)); c.dir = dx > 0 ? 0 : 2; }
-      else { c.y += Math.sign(dy) * step; c.dir = dy > 0 ? 1 : 3; }
+      c.x += dx / dist * step; c.y += dy / dist * step; c.dir = walkDir(dx, dy);
       c.anim += step / 4;
       step = 0;
     }
