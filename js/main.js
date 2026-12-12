@@ -4,7 +4,7 @@ import { rnd } from './pixel.js';
 import { camelBox } from './sprites.js';
 import { buildWorld } from './world.js';
 import {
-  spawnInitial, spawnFromEdge, relocateCamels, settleCamels, updateCamel, pet, maxCamels, tryBreed,
+  spawnInitial, spawnFromEdge, relocateCamels, settleCamels, updateCamel, pet, maxCamels, tryBreed, rareLabel,
 } from './camels.js';
 import { Renderer } from './render.js';
 import { loadTrails, resizeTrails, updateTrails } from './trails.js';
@@ -135,7 +135,7 @@ function update(dt) {
     breedT = rnd(...BREED_EVERY);
     const born = tryBreed();
     if (born) {
-      popup(born.baby.x, born.baby.y - 14, 'Nachwuchs!');
+      popup(born.baby.x, born.baby.y - 14, rareLabel(born.baby) && !rareLabel(born.mom) && !rareLabel(born.dad) ? 'Seltenes Fohlen!' : 'Nachwuchs!');
       updateCount();
       hudCache = '';
       save();
@@ -212,6 +212,10 @@ function buyCamel(kind, cost) {
   const c = spawnFromEdge(kind);
   if (!c) return;
   trySpend(cost);
+  if (rareLabel(c)) {
+    const to = c.path.at(-1) ?? c;
+    popup(to.x, to.y - 18, 'Seltenes Kamel!');
+  }
   updateCount();
   save();
 }

@@ -1,7 +1,7 @@
 /** Zeichnet die Welt in niedriger Auflösung und skaliert pixelgenau auf das sichtbare Canvas. */
 import { state } from './state.js';
 import { CAMEL_SHADOWS, BABY_SHADOWS, HEART, WEED, camelBox } from './sprites.js';
-import { camelFrame, STATUS, kindOf } from './camels.js';
+import { camelFrame, STATUS, kindOf, kindLabel, rareLabel } from './camels.js';
 import { drawTrails } from './trails.js';
 import { drawBubbles } from './needs.js';
 
@@ -103,6 +103,19 @@ export class Renderer {
       wx.fillRect(hx - 2, hy, 1, 1);
       wx.fillRect(hx + 2, hy, 1, 1);
     }
+    if (rareLabel(c)) this.#drawSparkle(c, b);
+  }
+
+  /** Seltene Kamele glitzern: ab und zu blitzt ein kleiner Stern über dem Fell auf. */
+  #drawSparkle(c, b) {
+    const wx = this.wctx, period = 1.6, seed = c.name.length * 7.3 + c.pal;
+    const k = Math.floor(state.time / period + seed), ph = (state.time / period + seed) % 1;
+    if (ph > 0.35) return;
+    const h = Math.sin(k * 12.9898 + seed) * 43758.5453, r1 = h - Math.floor(h), r2 = (h * 7.13) % 1;
+    const x = Math.round(b.x + 3 + r1 * (b.w - 6)), y = Math.round(b.y + 1 + Math.abs(r2) * (b.h * 0.5));
+    wx.fillStyle = '#fffbe0';
+    wx.fillRect(x, y, 1, 1);
+    if (ph > 0.08 && ph < 0.27) { wx.fillRect(x - 1, y, 3, 1); wx.fillRect(x, y - 1, 1, 3); }
   }
 
   #drawWeed(w) {
@@ -133,7 +146,7 @@ export class Renderer {
     ctx.font = `10px ${FONT}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'top';
-    const l1 = c.name, l2 = full ? `${kindOf(c).label}${c.grow > 0 ? '-Fohlen' : ''}, ${STATUS[c.state]}` : '';
+    const l1 = c.name, l2 = full ? `${kindLabel(c)}${c.grow > 0 ? '-Fohlen' : ''}, ${STATUS[c.state]}` : '';
     const w = Math.max(ctx.measureText(l1).width, l2 ? ctx.measureText(l2).width * 0.8 : 0) + 16;
     const h = full ? 36 : 22;
     const x = Math.round(cx - w / 2), y = Math.round(top - h);

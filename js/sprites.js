@@ -8,17 +8,28 @@ const PALS = [
   { o: '#3d2210', b: '#a8723f', h: '#c79358', H: '#ddb07a', d: '#7f5228', n: '#1a0c04' },
   { o: '#4d3a26', b: '#e8d6ae', h: '#f8eed6', H: '#ffffff', d: '#c2a97e', n: '#3e2a18' },
   { o: '#26150a', b: '#74492a', h: '#946339', H: '#b07c4c', d: '#55341d', n: '#0e0602' },
+  // seltene Farben (siehe RARE_PALS)
+  { o: '#5a3a08', b: '#e8b22e', h: '#f7d35a', H: '#fff2a8', d: '#b8801a', n: '#2a1804' },
+  { o: '#5a2a3a', b: '#e89aae', h: '#f6bccb', H: '#ffe2ea', d: '#c06d86', n: '#2a0e18' },
+  { o: '#2a3440', b: '#a9b8c8', h: '#cbd7e3', H: '#f0f6fc', d: '#7d8da0', n: '#10161e' },
 ];
-/** Gewichtete Auswahl der Fellfarben (Index in PALS). */
+/** Gewichtete Auswahl der gewöhnlichen Fellfarben (Index in PALS). */
 export const PAL_WEIGHTS = [0, 0, 0, 0, 1, 1, 1, 2, 2, 3];
+/** Seltene Fellfarben: Index in PALS -> Bezeichnung vor der Art ("Goldenes Dromedar"). */
+export const RARE_PALS = { 4: 'Goldenes', 5: 'Rosa', 6: 'Silbernes' };
 
 /** Trampeltiere: dunkleres, zotteliges Winterfell; `m` ist die Mähne an Hals und Höckern. */
 const BACTRIAN_PALS = [
   { o: '#2e1a0c', b: '#8f6238', h: '#a87a4a', H: '#c29662', d: '#6b4524', n: '#140a03', m: '#5a3a1e' },
   { o: '#3a2614', b: '#b8945e', h: '#cdae78', H: '#e0c592', d: '#8f6f42', n: '#1e1208', m: '#7a5a34' },
   { o: '#22140a', b: '#5e3f25', h: '#755234', H: '#8c6644', d: '#432c18', n: '#0a0502', m: '#2e1c0e' },
+  // seltene Farben (siehe BACTRIAN_RARE_PALS)
+  { o: '#5a3a08', b: '#d9a22a', h: '#efc552', H: '#fbe596', d: '#a8741a', n: '#2a1804', m: '#8a5a10' },
+  { o: '#2e2244', b: '#8e7cc0', h: '#ab9cd8', H: '#cfc4ee', d: '#685a98', n: '#120c20', m: '#4e3f7a' },
+  { o: '#1a2a2e', b: '#e6eef0', h: '#f6fafb', H: '#ffffff', d: '#b4c4c8', n: '#0e1416', m: '#9fb4ba' },
 ];
 export const BACTRIAN_PAL_WEIGHTS = [0, 0, 0, 1, 1, 2];
+export const BACTRIAN_RARE_PALS = { 3: 'Goldenes', 4: 'Lila', 5: 'Schneeweißes' };
 
 function shade(g, body, bcy, hump, hcy) {
   paint(g, (x, y) => g[y][x] === 'b' && body(x, y) && y >= bcy + 1.4, 'd');

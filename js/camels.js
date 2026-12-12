@@ -1,7 +1,7 @@
 /** Kamel-Verhalten: Spawnen, Umherlaufen, Trinken, Dösen. */
 import { state } from './state.js';
 import { rnd } from './pixel.js';
-import { PAL_WEIGHTS, BACTRIAN_PAL_WEIGHTS, FRAME, CAMEL_SPRITES, BACTRIAN_SPRITES, BABY_SPRITES, BABY_BACTRIAN_SPRITES } from './sprites.js';
+import { PAL_WEIGHTS, BACTRIAN_PAL_WEIGHTS, RARE_PALS, BACTRIAN_RARE_PALS, FRAME, CAMEL_SPRITES, BACTRIAN_SPRITES, BABY_SPRITES, BABY_BACTRIAN_SPRITES } from './sprites.js';
 import { blocked, pathClear, lpath } from './world.js';
 import { tread, trailScore } from './trails.js';
 import { areaCamelCap, STALL_BASE, STALL_STEP } from './economy.js';
@@ -20,10 +20,24 @@ let bactrianIdx = Math.random() * BACTRIAN_NAMES.length | 0;
 
 /** Kamelarten. Trampeltiere haben zwei Höcker, ernten mehr und haben seltener Durst. */
 export const KINDS = {
-  dromedar: { label: 'Dromedar', names: () => NAMES[(nameIdx++) % NAMES.length], pals: PAL_WEIGHTS, sprites: CAMEL_SPRITES, babySprites: BABY_SPRITES, thirst: 1 },
-  trampeltier: { label: 'Trampeltier', names: () => BACTRIAN_NAMES[(bactrianIdx++) % BACTRIAN_NAMES.length], pals: BACTRIAN_PAL_WEIGHTS, sprites: BACTRIAN_SPRITES, babySprites: BABY_BACTRIAN_SPRITES, thirst: 0.6 },
+  dromedar: { label: 'Dromedar', names: () => NAMES[(nameIdx++) % NAMES.length], pals: PAL_WEIGHTS, rare: RARE_PALS, sprites: CAMEL_SPRITES, babySprites: BABY_SPRITES, thirst: 1 },
+  trampeltier: { label: 'Trampeltier', names: () => BACTRIAN_NAMES[(bactrianIdx++) % BACTRIAN_NAMES.length], pals: BACTRIAN_PAL_WEIGHTS, rare: BACTRIAN_RARE_PALS, sprites: BACTRIAN_SPRITES, babySprites: BABY_BACTRIAN_SPRITES, thirst: 0.6 },
 };
 export const kindOf = c => KINDS[c.kind] ?? KINDS.dromedar;
+
+/** So oft kommt ein Kamel in einer seltenen Farbe zur Welt oder in die Wüste. */
+export const RARE_CHANCE = 0.03;
+/** Bezeichnung der seltenen Farbe ("Goldenes") oder undefined bei gewöhnlichem Fell. */
+export const rareLabel = c => kindOf(c).rare[c.pal];
+/** "Goldenes Dromedar", "Trampeltier" ... */
+export const kindLabel = c => [rareLabel(c), kindOf(c).label].filter(Boolean).join(' ');
+
+/** Zufälliges Fell der Art: meist gewöhnlich, mit RARE_CHANCE eine seltene Farbe. */
+function randomPal(K) {
+  const rare = Object.keys(K.rare);
+  if (rare.length && Math.random() < RARE_CHANCE) return +rare[Math.random() * rare.length | 0];
+  return K.pals[Math.random() * K.pals.length | 0];
+}
 
 export const STATUS = { walk: 'schlendert', idle: 'guckt rum', sit: 'döst', drink: 'trinkt', ...NEED_STATUS };
 
@@ -136,7 +150,7 @@ function newCamel(x, y, saved = null, kind = 'dromedar') {
     tired: rnd(0, 0.8), tiredRate: 1 / rnd(50, 110),
     bubble: null, plan: null,
     name: saved?.name ?? K.names(),
-    pal: saved?.pal in K.sprites ? saved.pal : K.pals[Math.random() * K.pals.length | 0],
+    pal: saved?.pal in K.sprites ? saved.pal : randomPal(K),
     petT: 0,
     speed: kind === 'trampeltier' ? rnd(6, 8) : rnd(7, 10), // Trampeltiere trotten gemütlicher
     grow: Math.max(0, +saved?.grow || 0), // Sekunden, bis ein Fohlen erwachsen ist; 0 = erwachsen
@@ -205,7 +219,8 @@ export const isAdult = c => !(c.grow > 0);
 /**
  * Zwei erwachsene Kamele bekommen ein Fohlen, wenn im Stall Platz ist. Die Mutter ist
  * bevorzugt eines, das gerade an der Oase trinkt. Der Vater ist von derselben Art, das Fohlen
- * auch. Das Fell kommt von Mutter oder Vater, selten auch eine ganz neue Farbe der Art. Gibt das Fohlen oder null zurück.
+ * auch. Das Fell kommt von Mutter oder Vater (auch eine seltene Farbe vererbt sich), selten
+ * auch eine ganz neue Farbe der Art. Gibt das Fohlen oder null zurück.
  */
 export function tryBreed() {
   const adults = state.camels.filter(isAdult);
@@ -223,7 +238,7 @@ export function tryBreed() {
     const x = Math.round(mom.x + rnd(-12, 12)), y = Math.round(mom.y + rnd(2, 8));
     if (x < 12 || x > state.W - 12 || y < 20 || y > state.H - 6 || blocked(x, y)) continue;
     const r = Math.random();
-    const pal = r < 0.1 ? K.pals[Math.random() * K.pals.length | 0] : r < 0.55 ? mom.pal : dad.pal;
+    const pal = r < 0.1 ? randomPal(K) : r < 0.55 ? mom.pal : dad.pal;
     const baby = newCamel(x, y, { pal, grow: GROW_TIME, kind: mom.kind });
     baby.mom = mom;
     baby.dir = mom.dir;
