@@ -66,7 +66,8 @@ export function buyUpgrade(u) {
 }
 
 export const rate = () => {
-  const workers = state.camels.reduce((n, c) => n + (c.kind === 'trampeltier' ? BACTRIAN_HARVEST : 1), 0);
+  // Fohlen ernten noch nicht mit, erst wenn sie groß sind; Trampeltiere zählen dreifach
+  const workers = state.camels.reduce((n, c) => n + (c.grow > 0 ? 0 : c.kind === 'trampeltier' ? BACTRIAN_HARVEST : 1), 0);
   const camels = RATE_PER_CAMEL * workers * (1 + 0.5 * level('well'));
   const bonus = (1 + 0.25 * level('oasis')) * (1 + 0.15 * level('sail'));
   return (RATE_PER_PALM * state.palmCount + camels) * bonus;
@@ -83,6 +84,9 @@ export const bactrianCost = () => Math.round(BACTRIAN_BASE_COST * BACTRIAN_COST_
 
 /** Trampeltiere gibt es, sobald genug Datteln geerntet wurden oder schon eines im Stall steht. */
 export const bactrianUnlocked = () => state.totalDates >= BACTRIAN_UNLOCK || countKind('trampeltier') > 0;
+
+/** Alle so viele Sekunden (zufällig dazwischen) gibt es Nachwuchs, wenn Platz im Stall ist. */
+export const BREED_EVERY = [70, 130];
 
 /** Bonus fürs Streicheln: eine Sekunde Ertrag, mindestens eine Dattel. */
 export const petBonus = () => Math.max(1, Math.round(rate()));
@@ -151,7 +155,7 @@ export function save() {
       totalDates: state.totalDates,
       seed: state.seed,
       upgrades: state.upgrades,
-      camels: state.camels.map(c => ({ name: c.name, pal: c.pal, kind: c.kind })),
+      camels: state.camels.map(c => ({ name: c.name, pal: c.pal, kind: c.kind, grow: Math.ceil(c.grow) || undefined })),
     }));
   } catch { /* privater Modus oder Speicher voll: dann eben ohne */ }
 }
