@@ -4,6 +4,7 @@ import { rnd } from './pixel.js';
 import { PAL_WEIGHTS, FRAME, CAMEL_SPRITES } from './sprites.js';
 import { blocked, pathClear, lpath } from './world.js';
 import { areaCamelCap, STALL_BASE, STALL_STEP } from './economy.js';
+import { NEED_STATUS, THINK_TIME, showBubble, updateBubble } from './needs.js';
 
 /** Obergrenze für Kamele: so viele, wie der Stall fasst, höchstens so viele, wie in die Wüste passen. */
 export const maxCamels = () => Math.min(areaCamelCap(), STALL_BASE + STALL_STEP * (state.upgrades.stall ?? 0));
@@ -13,7 +14,7 @@ const NAMES = ['Kurt', 'Hildegard', 'Brösel', 'Frieda', 'Höcker-Horst', 'Sandr
   'Saharah', 'Knut', 'Dattel', 'Trudi', 'Erwin', 'Krümel', 'Ilse', 'Yusuf', 'Rudi', 'Mila', 'Ottokar', 'Sternchen'];
 let nameIdx = Math.random() * NAMES.length | 0;
 
-export const STATUS = { walk: 'schlendert', idle: 'guckt rum', sit: 'döst', drink: 'trinkt' };
+export const STATUS = { walk: 'schlendert', idle: 'guckt rum', sit: 'döst', drink: 'trinkt', ...NEED_STATUS };
 
 /* ---------- Entscheidungen ---------- */
 
@@ -36,6 +37,18 @@ function wander(c) {
   return false;
 }
 
+/**
+ * Erst zeigen, dann handeln: Das Kamel bleibt kurz stehen und zeigt eine Blase.
+ * Der schon geplante Schritt (Weg zur Oase, Hinlegen, ...) wird so lange in `plan`
+ * geparkt und startet, wenn die Blase ihre Zeit um hat.
+ */
+function announce(c, kind) {
+  c.plan = { state: c.state, t: c.t };
+  c.state = kind;
+  c.t = THINK_TIME[kind];
+  showBubble(c, kind);
+}
+
 function tryDrink(c) {
   const { W, H } = state, { cx, cy, rx, ry } = state.pond;
   const spots = [0, 1].map(side => {
@@ -46,7 +59,7 @@ function tryDrink(c) {
   for (const s of spots) {
     if (s.x < 12 || s.x > W - 12 || s.y < 20 || s.y > H - 6) continue;
     const pts = lpath(c.x, c.y, Math.round(s.x), Math.round(s.y), false);
-    if (pathClear(pts)) { setPath(c, pts, { state: 'drink', dir: s.face }); return true; }
+    if (pathClear(pts)) { setPath(c, pts, { state: 'drink', dir: s.face }); announce(c, 'durst'); return true; }
   }
   return false;
 }
@@ -54,11 +67,13 @@ function tryDrink(c) {
 function decide(c) {
   if (c.thirst > 1 && tryDrink(c)) return;
   if (c.state === 'sit') { c.state = 'idle'; c.t = rnd(1.5, 3); return; }
+  if (c.tired > 1) { c.state = 'sit'; c.t = rnd(8, 20); return announce(c, 'muede'); }
   const r = Math.random();
-  if (r < 0.5 && wander(c)) return;
-  if (r < 0.82) { c.state = 'idle'; c.t = rnd(2, 6); return; }
+  if (r < 0.5 && wander(c)) { if (Math.random() < 0.3) announce(c, 'neugier'); return; }
+  if (r < 0.55 && c.petT <= 0) { c.state = 'idle'; c.t = rnd(1, 2); return announce(c, 'kuscheln'); }
+  if (r < 0.9) { c.state = 'idle'; c.t = rnd(2, 6); return; }
   c.state = 'sit';
-  c.t = rnd(8, 20);
+  c.t = rnd(6, 14);
 }
 
 /* ---------- Spawnen ---------- */
@@ -71,6 +86,8 @@ function newCamel(x, y, saved = null) {
     path: [], after: null,
     anim: 0, lastF: -1, tail: 0,
     thirst: rnd(0, 0.9), thirstRate: 1 / rnd(45, 100),
+    tired: rnd(0, 0.8), tiredRate: 1 / rnd(50, 110),
+    bubble: null, plan: null,
     name: saved?.name ?? NAMES[(nameIdx++) % NAMES.length],
     pal: saved?.pal in CAMEL_SPRITES ? saved.pal : PAL_WEIGHTS[Math.random() * PAL_WEIGHTS.length | 0],
     petT: 0,
@@ -125,7 +142,7 @@ export function relocateCamels() {
     c.x = Math.max(12, Math.min(W - 12, c.x));
     c.y = Math.max(20, Math.min(H - 6, c.y));
     for (let t = 0; t < 60 && blocked(c.x, c.y); t++) { c.x = rnd(14, W - 14); c.y = rnd(22, H - 8); }
-    c.path = []; c.after = null; c.state = 'idle'; c.t = rnd(0.5, 2);
+    c.path = []; c.after = null; c.state = 'idle'; c.t = rnd(0.5, 2); c.plan = null;
   }
 }
 
@@ -153,6 +170,7 @@ export function settleCamels() {
  */
 export function pet(c, cooldown) {
   state.hearts.push({ x: c.x, y: c.y - 6, t: 0 });
+  if (c.bubble?.kind === 'kuscheln') c.bubble = null;
   const happy = c.petT <= 0;
   if (happy) c.petT = cooldown;
   if (c.state === 'walk' && Math.random() < 0.4) {
@@ -182,6 +200,8 @@ export function updateCamel(c, dt) {
   c.thirst += dt * c.thirstRate * (state.upgrades.well ? 0.6 : 1);
   c.petT -= dt;
   c.t -= dt;
+  c.tired = Math.max(0, c.tired + dt * (c.state === 'sit' ? -c.tiredRate * 6 : c.tiredRate));
+  updateBubble(c, dt);
   if (Math.random() < dt * (c.state === 'walk' ? 0.8 : 0.5)) c.tail ^= 1;
 
   if (c.state === 'walk') {
@@ -202,7 +222,11 @@ export function updateCamel(c, dt) {
       else { c.state = 'idle'; c.t = rnd(1, 4); }
     }
   } else if (c.t <= 0) {
-    if (c.state === 'drink') c.thirst = 0;
+    if (c.plan) { c.state = c.plan.state; c.t = c.plan.t; c.plan = null; return; }
+    if (c.state === 'drink') {
+      c.thirst = 0;
+      if (Math.random() < 0.5) { c.state = 'idle'; c.t = 0; return announce(c, 'zufrieden'); }
+    }
     decide(c);
   }
 }

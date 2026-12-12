@@ -2,6 +2,7 @@
 import { state } from './state.js';
 import { CAMEL_SPRITES, CAMEL_SHADOWS, HEART, WEED, camelBox } from './sprites.js';
 import { camelFrame, STATUS } from './camels.js';
+import { drawBubbles } from './needs.js';
 
 const FONT = "'Press Start 2P', monospace";
 
@@ -86,6 +87,8 @@ export class Renderer {
       wx.drawImage(HEART, Math.round(h.x - 3), Math.round(h.y - 14 - h.t * 10));
     }
     wx.globalAlpha = 1;
+
+    drawBubbles(wx, camels);
   }
 
   #drawCamel(c) {
