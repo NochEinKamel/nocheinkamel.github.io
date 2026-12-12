@@ -3,6 +3,7 @@ import { state } from './state.js';
 import { rnd } from './pixel.js';
 import { PAL_WEIGHTS, FRAME, CAMEL_SPRITES } from './sprites.js';
 import { blocked, pathClear, lpath } from './world.js';
+import { tread, trailScore } from './trails.js';
 import { areaCamelCap, STALL_BASE, STALL_STEP } from './economy.js';
 
 /** Obergrenze für Kamele: so viele, wie der Stall fasst, höchstens so viele, wie in die Wüste passen. */
@@ -23,17 +24,31 @@ function setPath(c, pts, after = null) {
   c.state = 'walk';
 }
 
+/** Wie stark Kamele vorhandene Wege bevorzugen (0 = gar nicht). */
+const TRAIL_PULL = 1;
+
+/**
+ * Sucht ein paar mögliche Ziele und nimmt meist das, wohin schon ein Weg führt.
+ * So laufen Kamele gern auf Trampelpfaden, und die werden immer deutlicher.
+ */
 function wander(c) {
   const { W, H } = state;
-  for (let t = 0; t < 30; t++) {
+  let best = null, bestScore = -1, found = 0;
+  for (let t = 0; t < 30 && found < 5; t++) {
     const R = 90;
     const tx = Math.max(12, Math.min(W - 12, c.x + rnd(-R, R)));
     const ty = Math.max(20, Math.min(H - 6, c.y + rnd(-R, R)));
     if (Math.abs(tx - c.x) + Math.abs(ty - c.y) < 15 || blocked(tx, ty)) continue;
-    const pts = lpath(c.x, c.y, tx, ty, Math.random() < 0.5);
-    if (pathClear(pts)) { setPath(c, pts); return true; }
+    for (const hFirst of [true, false]) {
+      const pts = lpath(c.x, c.y, tx, ty, hFirst);
+      if (!pathClear(pts)) continue;
+      const score = trailScore(pts) * TRAIL_PULL + rnd(0.3);
+      if (score > bestScore) { best = pts; bestScore = score; }
+      found++;
+    }
   }
-  return false;
+  if (best) setPath(c, best);
+  return !!best;
 }
 
 function tryDrink(c) {
@@ -45,8 +60,12 @@ function tryDrink(c) {
   spots.sort((a, b) => Math.hypot(a.x - c.x, a.y - c.y) - Math.hypot(b.x - c.x, b.y - c.y));
   for (const s of spots) {
     if (s.x < 12 || s.x > W - 12 || s.y < 20 || s.y > H - 6) continue;
-    const pts = lpath(c.x, c.y, Math.round(s.x), Math.round(s.y), false);
-    if (pathClear(pts)) { setPath(c, pts, { state: 'drink', dir: s.face }); return true; }
+    const opts = [false, true].map(h => lpath(c.x, c.y, Math.round(s.x), Math.round(s.y), h)).filter(pathClear);
+    if (!opts.length) continue;
+    // lieber den schon ausgetretenen Weg zum Wasser
+    const pts = opts.reduce((a, b) => trailScore(b) * TRAIL_PULL + rnd(0.2) > trailScore(a) * TRAIL_PULL + rnd(0.2) ? b : a);
+    setPath(c, pts, { state: 'drink', dir: s.face });
+    return true;
   }
   return false;
 }
@@ -186,6 +205,7 @@ export function updateCamel(c, dt) {
 
   if (c.state === 'walk') {
     let step = c.speed * dt;
+    const x0 = c.x, y0 = c.y;
     while (step > 0 && c.path.length) {
       const wp = c.path[0], dx = wp.x - c.x, dy = wp.y - c.y, dist = Math.abs(dx) + Math.abs(dy);
       if (dist <= step) { c.x = wp.x; c.y = wp.y; step -= dist; c.path.shift(); c.anim += dist / 4; continue; }
@@ -194,6 +214,7 @@ export function updateCamel(c, dt) {
       c.anim += step / 4;
       step = 0;
     }
+    tread(c.x, c.y, c.dir, Math.abs(c.x - x0) + Math.abs(c.y - y0));
     const f = Math.floor(c.anim) % 4;
     if (f !== c.lastF && (f === 0 || f === 2)) leavePrint(c, f);
     c.lastF = f;

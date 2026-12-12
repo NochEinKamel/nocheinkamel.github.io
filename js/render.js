@@ -2,6 +2,7 @@
 import { state } from './state.js';
 import { CAMEL_SPRITES, CAMEL_SHADOWS, HEART, WEED, camelBox } from './sprites.js';
 import { camelFrame, STATUS } from './camels.js';
+import { drawTrails } from './trails.js';
 
 const FONT = "'Press Start 2P', monospace";
 
@@ -42,6 +43,7 @@ export class Renderer {
   #drawWorld() {
     const wx = this.wctx, { time, camels, prints, hearts, weeds, decor, waterPx } = state;
     wx.drawImage(state.bg, 0, 0);
+    wx.drawImage(drawTrails(), 0, 0);
 
     // Glitzern auf dem Wasser
     const nW = waterPx.length / 2, tick = Math.floor(time * 2.5);

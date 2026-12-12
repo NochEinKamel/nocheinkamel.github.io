@@ -5,6 +5,7 @@ import { camelBox } from './sprites.js';
 import { buildWorld } from './world.js';
 import { spawnInitial, spawnFromEdge, relocateCamels, settleCamels, updateCamel, pet, maxCamels } from './camels.js';
 import { Renderer } from './render.js';
+import { loadTrails, resizeTrails, updateTrails } from './trails.js';
 import {
   START_CAMELS, PET_COOLDOWN, rate, camelCost, petBonus, earn, trySpend, updateHarvest,
   popup, fmt, fmtDuration, save, load, applyOffline,
@@ -112,6 +113,7 @@ function update(dt) {
   tickList(state.drops, dt, 1.6);
   tickList(state.popups, dt, 1.2);
   updateHarvest(dt);
+  updateTrails(dt);
 
   saveT -= dt;
   if (saveT <= 0) { saveT = 10; save(); }
@@ -202,6 +204,7 @@ function resize(first) {
   state.H = Math.ceil(ih / state.S);
   renderer.resize(iw, ih);
   buildWorld();
+  resizeTrails();
   state.prints.length = 0;
   if (first) {
     spawnInitial(saved?.camels, START_CAMELS);
@@ -220,6 +223,7 @@ addEventListener('resize', () => {
 });
 
 const saved = load();
+loadTrails();
 resize(true);
 save();
 setTimeout(hideHint, 9000);
