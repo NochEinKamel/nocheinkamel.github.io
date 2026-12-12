@@ -1,7 +1,7 @@
 /** Zeichnet die Welt in niedriger Auflösung und skaliert pixelgenau auf das sichtbare Canvas. */
 import { state } from './state.js';
-import { CAMEL_SPRITES, CAMEL_SHADOWS, HEART, WEED, camelBox } from './sprites.js';
-import { camelFrame, STATUS } from './camels.js';
+import { CAMEL_SHADOWS, HEART, WEED, camelBox } from './sprites.js';
+import { camelFrame, STATUS, kindOf } from './camels.js';
 
 const FONT = "'Press Start 2P', monospace";
 
@@ -90,7 +90,7 @@ export class Renderer {
 
   #drawCamel(c) {
     const wx = this.wctx, b = camelBox(c);
-    wx.drawImage(CAMEL_SPRITES[c.pal][c.dir][camelFrame(c)][c.tail], b.x, b.y);
+    wx.drawImage(kindOf(c).sprites[c.pal][c.dir][camelFrame(c)][c.tail], b.x, b.y);
     if (c.state === 'drink' && Math.floor(state.time * 1.6) % 2 === 0) {
       const hx = Math.round(c.x + (c.dir === 0 ? 12 : -12)), hy = Math.round(c.y - 1);
       wx.fillStyle = '#e2f6ff';
@@ -127,7 +127,7 @@ export class Renderer {
     ctx.font = `10px ${FONT}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'top';
-    const l1 = c.name, l2 = full ? STATUS[c.state] : '';
+    const l1 = c.name, l2 = full ? `${kindOf(c).label} · ${STATUS[c.state]}` : '';
     const w = Math.max(ctx.measureText(l1).width, l2 ? ctx.measureText(l2).width * 0.8 : 0) + 16;
     const h = full ? 36 : 22;
     const x = Math.round(cx - w / 2), y = Math.round(top - h);

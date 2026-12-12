@@ -6,7 +6,7 @@ import { buildWorld } from './world.js';
 import { spawnInitial, spawnFromEdge, relocateCamels, settleCamels, updateCamel, pet, maxCamels } from './camels.js';
 import { Renderer } from './render.js';
 import {
-  START_CAMELS, PET_COOLDOWN, rate, camelCost, petBonus, earn, trySpend, updateHarvest,
+  START_CAMELS, PET_COOLDOWN, rate, camelCost, bactrianCost, bactrianUnlocked, petBonus, earn, trySpend, updateHarvest,
   popup, fmt, fmtDuration, save, load, applyOffline,
   UPGRADES, level, upgradeCost, upgradeMax, buyUpgrade,
 } from './economy.js';
@@ -18,6 +18,8 @@ const rateEl = document.getElementById('rate');
 const hintEl = document.getElementById('hint');
 const addBtn = document.getElementById('add');
 const costEl = document.getElementById('cost');
+const add2Btn = document.getElementById('add2');
+const cost2El = document.getElementById('cost2');
 const toastEl = document.getElementById('toast');
 const buildBtn = document.getElementById('build');
 const shopEl = document.getElementById('shop');
@@ -38,10 +40,19 @@ function updateCount() {
 let hudCache = '';
 function updateHud() {
   const full = state.camels.length >= maxCamels();
-  const cost = camelCost();
-  const key = `${Math.floor(state.dates)}|${state.camels.length}|${full}`;
+  const cost = camelCost(), cost2 = bactrianCost(), unlocked = bactrianUnlocked();
+  const key = `${Math.floor(state.dates)}|${state.camels.length}|${full}|${unlocked}`;
   if (key === hudCache) return;
   hudCache = key;
+  if (add2Btn.hidden === unlocked) {
+    // Meldung nur, wenn die Trampeltiere während des Spielens dazukommen, nicht beim Laden
+    if (unlocked && add2Btn.dataset.init) showToast('Neu in der Wüste: <b>Trampeltiere</b>!<br>Zwei Höcker, dreifache Ernte.<br><small>Tippen zum Schließen</small>');
+    add2Btn.hidden = !unlocked;
+    document.body.style.setProperty('--shop-top', `${document.getElementById('buttons').getBoundingClientRect().bottom + 12}px`);
+  }
+  add2Btn.dataset.init = 1;
+  cost2El.textContent = full ? 'STALL VOLL' : `${fmt(cost2)} DATTELN`;
+  add2Btn.disabled = full || state.dates < cost2;
   datesEl.textContent = `${fmt(state.dates)} Datteln`;
   rateEl.textContent = `+${fmt(rate(), true)} pro Sek.`;
   costEl.textContent = full ? 'STALL VOLL' : `${fmt(cost)} DATTELN`;
@@ -172,15 +183,16 @@ canvas.addEventListener('pointermove', e => {
   if (e.pointerType === 'mouse') state.hovered = camelAt(e.clientX, e.clientY);
 });
 canvas.addEventListener('pointerleave', () => { state.hovered = null; });
-addBtn.addEventListener('click', () => {
-  const cost = camelCost();
+function buyCamel(kind, cost) {
   if (state.camels.length >= maxCamels() || state.dates < cost) return;
-  const c = spawnFromEdge();
+  const c = spawnFromEdge(kind);
   if (!c) return;
   trySpend(cost);
   updateCount();
   save();
-});
+}
+addBtn.addEventListener('click', () => buyCamel('dromedar', camelCost()));
+add2Btn.addEventListener('click', () => buyCamel('trampeltier', bactrianCost()));
 
 addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') save(); });
 addEventListener('pagehide', save);
